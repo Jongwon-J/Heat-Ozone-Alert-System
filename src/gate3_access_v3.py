@@ -5,14 +5,14 @@ v2에서 이어받은 것
 - 희소행렬 중복 합산 수정(같은 (행, 열)은 최솟값만, gate3_access_v2._min_coo)
 - 쉼터 목록: build_shelters_v2 결과(기준 1,045곳, 전용 쉼터 중복 7곳 제거)
 
-v3에서 바꾼 것: 칸 연결 방식
-- 확정안 v26 4장 ③ "칸 중심과 쉼터를 가장 가까운 보행로 지점에 연결"을 칸 쪽에 문구대로 적용.
-  칸 중심 → 가장 가까운 간선(엣지) 위의 투영점. 칸 거리 = 칸~투영점 거리(td)
-  + min(투영점→u 구간 길이 + u의 망 거리, 투영점→v 구간 길이 + v의 망 거리).
-  투영점→u 구간 길이 = (투영 위치 / 간선 기하 길이) × 간선 length(OSM 길이).
-- 연결 거리 td > 50m인 칸은 '연결 안 됨'으로 제외(50m 제한 유지).
-- 쉼터 쪽은 v2와 같이 가장 가까운 노드에 연결(이번 요청 범위는 칸 연결).
-- G2(차도망)·G3(100m 칸)·시나리오·10분 내 쉼터 수에도 같은 칸 연결을 쓴다.
+v3에서 바꾼 것: 칸·쉼터 연결 방식 (확정안 v26 4장 ③ "칸 중심과 쉼터를 가장 가까운 보행로 지점에 연결")
+- 칸 중심 → 가장 가까운 간선(엣지) 위의 투영점. 연결 거리 td > 50m인 칸은 '연결 안 됨'으로 제외.
+- 쉼터 → 가장 가까운 간선 위의 투영점. 연결 거리 sd > 50m인 쉼터는 계산에서 제외(칸과 같은 50m 제한, 개수 기록).
+- 구간 길이: 투영점→u = (투영 위치 / 간선 기하 길이) × 간선 length(OSM 길이), 투영점→v = length − 그 값.
+- 다중 출발 다익스트라: 가상 출발점 → 쉼터 간선의 양 끝 노드 u, v에 각각 (sd + 투영점→u), (sd + 투영점→v) 간선.
+- 칸 거리 = td + min( dist[u] + 투영점→u, dist[v] + 투영점→v,
+                     같은 간선 위 쉼터가 있으면 sd + |칸 위치 − 쉼터 위치| × length ) (간선 위 직접 거리 후보)
+- G2(차도망)·G3(100m 칸)·시나리오·10분 내 쉼터 수에도 같은 연결을 쓴다.
 
 실행: python src/gate3_access_v3.py  [--shelters <csv>] [--tag v3]
 출력: output/gate3_{access_by_gu,gate3,scenarios,scenarios_by_gu}_v3_review.csv, output/review/grid_cells_v3_review.parquet
@@ -62,27 +62,57 @@ def project(geom, tgt_xy):
     return td, ej, frac
 
 
+SHELTER_SNAP_MAX = 50.0   # 쉼터 연결 거리 제한(칸과 같은 50m). 진단용으로 --shelter-snap-max inf 가능
+
+
+def project_shelters(geom, src_xy):
+    """쉼터 → 간선 투영점. 연결 거리 SHELTER_SNAP_MAX 초과 쉼터는 뺀다."""
+    sd, se, sf = project(geom, src_xy)
+    keep = sd <= SHELTER_SNAP_MAX
+    g0.log(f"  쉼터 간선 연결: {int(keep.sum())}/{len(sd)}곳 사용, {SHELTER_SNAP_MAX:g}m 초과 제외 {int((~keep).sum())}곳 (최대 {sd.max():.1f}m)")
+    return sd[keep], se[keep], sf[keep]
+
+
 def nearest_dist(u, v, w, xy, geom, src_xy, tgt_xy):
     N = len(xy)
-    sd, sn = cKDTree(xy).query(src_xy)                       # 쉼터 → 가장 가까운 노드 (v2와 같음)
-    G = g2._min_coo(np.r_[u, v, np.full(len(sn), N)], np.r_[v, u, sn], np.r_[w, w, sd], (N + 1, N + 1))
+    sd, se, sf = project_shelters(geom, src_xy)
+    S = np.full(len(se), N)
+    G = g2._min_coo(np.r_[u, v, S, S], np.r_[v, u, u[se], v[se]],
+                    np.r_[w, w, sd + sf * w[se], sd + (1 - sf) * w[se]], (N + 1, N + 1))
     dist = dijkstra(G, directed=True, indices=N)
     td, ej, fr = project(geom, tgt_xy)
     d = td + np.minimum(dist[u[ej]] + fr * w[ej], dist[v[ej]] + (1 - fr) * w[ej])
+    # 칸과 쉼터가 같은 간선 위에 있으면 간선 위 직접 거리도 후보
+    on = pd.DataFrame({"e": se, "f": sf, "sd": sd})
+    hit = np.isin(ej, se)
+    for k in np.where(hit)[0]:
+        s = on[on["e"] == ej[k]]
+        d[k] = min(d[k], td[k] + float((s["sd"] + np.abs(fr[k] - s["f"]) * w[ej[k]]).min()))
     return d, td, sd
 
 
-def count_within(u, v, w, xy, geom, src_xy, tgt_xy, limit=g0.BANDS[10], chunk=150):
+def count_within(u, v, w, xy, geom, src_xy, tgt_xy, limit=g0.BANDS[10], chunk=60):
+    """칸마다 망 거리 limit 안 쉼터 수. 쉼터 s → 노드 x = min(sd + 투영점→u + D[u,x], sd + 투영점→v + D[v,x])."""
     N = len(xy)
-    sd, sn = cKDTree(xy).query(src_xy)
+    sd, se, sf = project_shelters(geom, src_xy)
     G = g2._min_coo(np.r_[u, v], np.r_[v, u], np.r_[w, w], (N, N))
     td, ej, fr = project(geom, tgt_xy)
     cu, cv = u[ej], v[ej]
     au, av = fr * w[ej], (1 - fr) * w[ej]
+    cells_on = pd.Series(np.arange(len(ej))).groupby(ej).apply(np.asarray).to_dict()
     cnt = np.zeros(len(tgt_xy), dtype=np.int32)
-    for i in range(0, len(sn), chunk):
-        D = dijkstra(G, directed=True, indices=sn[i:i + chunk], limit=limit) + sd[i:i + chunk, None]
-        best = np.minimum(D[:, cu] + au[None, :], D[:, cv] + av[None, :]) + td[None, :]
+    for i in range(0, len(se), chunk):
+        e_, f_, s_ = se[i:i + chunk], sf[i:i + chunk], sd[i:i + chunk]
+        k = len(e_)
+        D = dijkstra(G, directed=True, indices=np.r_[u[e_], v[e_]], limit=limit)
+        Ds = np.minimum(D[:k] + (s_ + f_ * w[e_])[:, None], D[k:] + (s_ + (1 - f_) * w[e_])[:, None])
+        del D
+        best = np.minimum(Ds[:, cu] + au[None, :], Ds[:, cv] + av[None, :]) + td[None, :]
+        del Ds
+        for j in range(k):                                   # 같은 간선 위 직접 거리
+            c = cells_on.get(e_[j])
+            if c is not None:
+                best[j, c] = np.minimum(best[j, c], s_[j] + np.abs(fr[c] - f_[j]) * w[e_[j]] + td[c])
         cnt += (best <= limit).sum(axis=0).astype(np.int32)
     return cnt
 
@@ -91,7 +121,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--shelters", default=os.path.join(REV, "shelters_base_v2_review.csv"))
     ap.add_argument("--tag", default="v3")
+    ap.add_argument("--shelter-snap-max", type=float, default=50.0)
     a = ap.parse_args()
+    global SHELTER_SNAP_MAX
+    SHELTER_SNAP_MAX = a.shelter_snap_max
     g2.FIX = True
     g0.load_graph, g0.nearest_dist, g0.count_within = load_graph, nearest_dist, count_within
     o_read_csv, o_to_csv, o_to_pq = pd.read_csv, pd.DataFrame.to_csv, pd.DataFrame.to_parquet
@@ -111,7 +144,7 @@ def main():
 
     pd.read_csv, pd.DataFrame.to_csv, pd.DataFrame.to_parquet = read_csv, to_csv, to_parquet
     gpd.GeoDataFrame.to_parquet = to_parquet
-    print(f"[v3] 칸=간선 투영점 연결, 쉼터=노드 연결, 중복 합산 수정, shelters={os.path.relpath(a.shelters)}", flush=True)
+    print(f"[v3] 칸·쉼터=간선 투영점 연결(칸 50m, 쉼터 {SHELTER_SNAP_MAX:g}m), 같은 간선 직접 거리 포함, 중복 합산 수정, shelters={os.path.relpath(a.shelters)}", flush=True)
     g0.main()
 
 

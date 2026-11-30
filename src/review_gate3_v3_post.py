@@ -2,9 +2,10 @@
 v3(칸 = 간선 투영점 연결) 결과 후처리·검증.
  1) Gate 3 재판정(겹침·ρ·5·6위 차이, 네 방식 공통 상위 5), v2와 구별 비교
  2) 3km 초과 칸 위치(구·행정동·경위도)와 3km 초과 제외 구 평균(진단)
- 3) networkx 300칸 대조: 투영점을 코드와 다른 방법(후보 간선 경계상자 + 하나씩 거리 계산)으로 찾고,
-    투영점을 임시 노드로 넣은 networkx 그래프에서 모든 쉼터까지 최단거리를 따로 계산
-출력: output/gate3_far3km_v3_review.csv, output/gate3_far3km_by_gu_v3_review.csv, output/gate3_nx300_v3_review.csv,
+ 3) networkx 300칸 대조: 칸·쉼터 투영점을 코드와 다른 방법(후보 간선 경계상자 + 하나씩 거리 계산)으로 찾고,
+    투영점을 임시 노드로 넣은(같은 간선 위 칸-쉼터 직접 연결 포함) networkx 그래프에서 가상 출발점 최단거리를 따로 계산
+ 4) 10분 안 쉼터 수 50칸 networkx 대조
+출력: output/gate3_far3km_v3_review.csv, output/gate3_far3km_by_gu_v3_review.csv, output/gate3_nx300_v3_review.csv, output/gate3_nx_count50_v3_review.csv,
       output/gate3_v2_vs_v3_review.csv, output/review/v3_post_review.txt
 """
 import os, sys
@@ -88,42 +89,67 @@ def main():
     NG = NG.subgraph(comp).copy()
     em = e[e["u"].isin(comp) & e["v"].isin(comp)].reset_index(drop=True)
     bnd = em.geometry.bounds.to_numpy()
-    nid = n["id"].to_numpy(); nxy = np.c_[n.geometry.x, n.geometry.y]
-    inC = np.isin(nid, np.fromiter(comp, dtype=np.int64))
-    cid, cxy = nid[inC], nxy[inC]
+    eg, ew, eu, ev = em.geometry.values, em["length"].astype(float).to_numpy(), em["u"].to_numpy(), em["v"].to_numpy()
+    from shapely.geometry import Point
+
+    def proj_brute(x, y, R=250.0):
+        """코드(STRtree)와 다른 방법: 경계상자로 후보 간선을 고른 뒤 하나씩 거리 계산."""
+        p = Point(x, y)
+        cand = np.where((bnd[:, 0] <= x + R) & (bnd[:, 2] >= x - R) & (bnd[:, 1] <= y + R) & (bnd[:, 3] >= y - R))[0]
+        dd = np.array([eg[k].distance(p) for k in cand])
+        k = int(cand[int(dd.argmin())])
+        return float(dd.min()), k, eg[k].project(p) / eg[k].length
+
     sh = pd.read_csv(os.path.join(REV, "shelters_base_v2_review.csv")); sh = sh[sh["set_base"]]
-    best = {}
-    for x, y in sh[["x", "y"]].to_numpy():                       # 쉼터 → 가장 가까운 노드 (brute force)
-        d2 = (cxy[:, 0] - x) ** 2 + (cxy[:, 1] - y) ** 2; j = int(d2.argmin())
-        best[cid[j]] = min(best.get(cid[j], np.inf), float(np.sqrt(d2[j])))
+    S = [proj_brute(x, y) for x, y in sh[["x", "y"]].to_numpy()]
+    S = [(i, t) for i, t in enumerate(S) if t[0] <= 50.0]
+    say(f"쉼터 간선 연결(brute force): {len(S)}/{len(sh)}곳 사용 (50m 초과 제외 {len(sh) - len(S)}곳)")
     rng = np.random.default_rng(SEED)
     pick = c.iloc[np.sort(rng.choice(len(c), 300, replace=False))]
-    from shapely.geometry import Point
-    rows = []
-    for idx, r in pick.iterrows():
-        p = Point(r["x"], r["y"]); R = 60.0
-        cand = np.where((bnd[:, 0] <= r["x"] + R) & (bnd[:, 2] >= r["x"] - R) & (bnd[:, 1] <= r["y"] + R) & (bnd[:, 3] >= r["y"] - R))[0]
-        dd = np.array([em.geometry.iloc[k].distance(p) for k in cand])
-        k = cand[int(dd.argmin())]; td = float(dd.min())
-        geo = em.geometry.iloc[k]; fr = geo.project(p) / geo.length; wk = float(em["length"].iloc[k])
-        a, bb = int(em["u"].iloc[k]), int(em["v"].iloc[k])
-        H = NG                                                    # 투영점을 임시 노드(-1)로 넣었다가 계산 후 뺀다
-        H.add_edge(-1, a, weight=fr * wk)
-        H.add_edge(-1, bb, weight=(1 - fr) * wk)
-        Ld = nx.single_source_dijkstra_path_length(H, -1, cutoff=float(r["dist_base"]) + 600)
-        val = td + min((Ld[s] + sd for s, sd in best.items() if s in Ld), default=np.inf)
-        if not np.isfinite(val):
-            Ld = nx.single_source_dijkstra_path_length(H, -1)
-            val = td + min(Ld[s] + sd for s, sd in best.items() if s in Ld)
-        H.remove_node(-1)
-        rows.append({"x": r["x"], "y": r["y"], "gu": r["gu"], "v3코드m": float(r["dist_base"]), "networkx_m": val, "투영거리m": td})
-    R3 = pd.DataFrame(rows); R3["차이m"] = R3["v3코드m"] - R3["networkx_m"]
+    C = [proj_brute(x, y) for x, y in pick[["x", "y"]].to_numpy()]
+    H = NG                                                   # 임시 노드를 넣고 계산 뒤 뺀다
+    for i, (sd, k, f) in S:
+        H.add_edge(("s", i), int(eu[k]), weight=f * ew[k]); H.add_edge(("s", i), int(ev[k]), weight=(1 - f) * ew[k])
+        H.add_edge("SRC", ("s", i), weight=sd)
+    by_edge = {}
+    for i, (sd, k, f) in S:
+        by_edge.setdefault(k, []).append((i, f))
+    n_direct = 0
+    for j, (td, k, f) in enumerate(C):
+        H.add_edge(("c", j), int(eu[k]), weight=f * ew[k]); H.add_edge(("c", j), int(ev[k]), weight=(1 - f) * ew[k])
+        for i, fs in by_edge.get(k, []):                     # 같은 간선 위 직접 거리
+            H.add_edge(("c", j), ("s", i), weight=abs(f - fs) * ew[k]); n_direct += 1
+    Ld = nx.single_source_dijkstra_path_length(H, "SRC")
+    R3 = pd.DataFrame({"x": pick["x"].to_numpy(), "y": pick["y"].to_numpy(), "gu": pick["gu"].to_numpy(),
+                       "v3코드m": pick["dist_base"].to_numpy(), "networkx_m": [C[j][0] + Ld[("c", j)] for j in range(len(C))],
+                       "칸투영거리m": [t[0] for t in C]})
+    R3["차이m"] = R3["v3코드m"] - R3["networkx_m"]
     R3.to_csv(os.path.join(OUT, "gate3_nx300_v3_review.csv"), index=False, encoding="utf-8-sig", float_format="%.3f")
     q = R3["차이m"]
     say(f"300칸(시드 {SEED}) v3 코드 − networkx: 평균 {q.mean():.4f}, 중앙값 {q.median():.4f}, 최소 {q.min():.4f}, 최대 {q.max():.4f}m, "
-        f"|차|>0.01m {int((q.abs() > 0.01).sum())}칸, >1m {int((q.abs() > 1).sum())}칸")
+        f"|차|>0.01m {int((q.abs() > 0.01).sum())}칸, >1m {int((q.abs() > 1).sum())}칸 (같은 간선 직접 연결 {n_direct}쌍 포함)")
     if (q.abs() > 0.01).any():
         say(R3[q.abs() > 0.01].to_string())
+
+    say("\n## 4) 10분 안 쉼터 수 50칸 대조 (v3)")
+    H.remove_node("SRC")                                     # 쉼터끼리 가상 출발점을 거쳐 가는 지름길 제거
+    sdv = {i: t[0] for i, t in S}
+    j50 = np.sort(rng.choice(len(C), 50, replace=False))
+    lim = 802.0
+    cnx = []
+    for j in j50:
+        L2 = nx.single_source_dijkstra_path_length(H, ("c", j), cutoff=lim)
+        cnx.append(sum(1 for i in sdv if ("s", i) in L2 and C[j][0] + L2[("s", i)] + sdv[i] <= lim + 1e-9))
+    import gate3_access_v3 as v3m
+    import gate3_access_v2 as g2m
+    g2m.FIX = True
+    wg = v3m.load_graph("walk")
+    cc = v3m.count_within(*wg, sh[["x", "y"]].to_numpy(), pick[["x", "y"]].to_numpy()[j50])
+    C7 = pd.DataFrame({"x": pick["x"].to_numpy()[j50], "y": pick["y"].to_numpy()[j50], "v3코드": cc, "networkx": cnx})
+    C7.to_csv(os.path.join(OUT, "gate3_nx_count50_v3_review.csv"), index=False, encoding="utf-8-sig")
+    say(f"v3 코드 = networkx {int((C7['v3코드'] == C7['networkx']).sum())}/50, 차이 범위 {int((C7['v3코드'] - C7['networkx']).min())}~{int((C7['v3코드'] - C7['networkx']).max())}, 칸 평균 {C7['networkx'].mean():.2f}곳")
+    if (C7["v3코드"] != C7["networkx"]).any():
+        say(C7[C7["v3코드"] != C7["networkx"]].to_string())
     with open(os.path.join(REV, "v3_post_review.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(L) + "\n")
 
