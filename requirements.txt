@@ -13,4 +13,4 @@ pytest==8.3.3
 pyrosm==0.29.1
 geopandas==1.2.0
 shapely==2.2.0
-pyproj==3.8.0
+pyproj==3.7.2   # 3.8.0은 Python 3.12 이상 전용. Python 3.11에서 쓸 수 있는 최신판(2026-11-30 검토)
