@@ -1,5 +1,6 @@
-# 원본·대용량 데이터 (커밋 금지)
-data/
+# 원본·대용량 데이터 (커밋 금지) — 단, 손으로 정리한 쉼터 자료(data/Shelter)는 커밋
+data/*
+!data/Shelter/
 data/raw/
 asos_seoul.csv
 airkorea*.xlsx
@@ -27,3 +28,7 @@ docs/reports/
 # 작업 중 임시 파일
 output/_facts_dump.txt
 .pytest_cache/
+
+# 데이터 압축본·스크린샷 (드라이브로 공유)
+*.zip
+스크린샷*.png
