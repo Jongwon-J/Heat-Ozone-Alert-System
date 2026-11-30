@@ -93,17 +93,20 @@ def main():
     from shapely.geometry import Point
 
     def proj_brute(x, y, R=250.0):
-        """코드(STRtree)와 다른 방법: 경계상자로 후보 간선을 고른 뒤 하나씩 거리 계산."""
+        """코드(STRtree)와 다른 방법: 경계상자로 후보 간선을 고른 뒤 하나씩 거리 계산(후보가 없으면 범위를 넓힘)."""
         p = Point(x, y)
         cand = np.where((bnd[:, 0] <= x + R) & (bnd[:, 2] >= x - R) & (bnd[:, 1] <= y + R) & (bnd[:, 3] >= y - R))[0]
+        while len(cand) == 0 or min(eg[k].distance(p) for k in cand) > R:
+            R *= 2
+            cand = np.where((bnd[:, 0] <= x + R) & (bnd[:, 2] >= x - R) & (bnd[:, 1] <= y + R) & (bnd[:, 3] >= y - R))[0]
         dd = np.array([eg[k].distance(p) for k in cand])
         k = int(cand[int(dd.argmin())])
         return float(dd.min()), k, eg[k].project(p) / eg[k].length
 
     sh = pd.read_csv(os.path.join(REV, "shelters_base_v2_review.csv")); sh = sh[sh["set_base"]]
     S = [proj_brute(x, y) for x, y in sh[["x", "y"]].to_numpy()]
-    S = [(i, t) for i, t in enumerate(S) if t[0] <= 50.0]
-    say(f"쉼터 간선 연결(brute force): {len(S)}/{len(sh)}곳 사용 (50m 초과 제외 {len(sh) - len(S)}곳)")
+    S = list(enumerate(S))                                   # 쉼터는 거리 제한 없이 모두 연결 (50m 제한은 칸에만)
+    say(f"쉼터 간선 연결(brute force): {len(S)}/{len(sh)}곳 모두 사용, 연결 거리 50m 초과 {sum(t[0] > 50 for _, t in S)}곳 (최대 {max(t[0] for _, t in S):.1f}m)")
     rng = np.random.default_rng(SEED)
     pick = c.iloc[np.sort(rng.choice(len(c), 300, replace=False))]
     C = [proj_brute(x, y) for x, y in pick[["x", "y"]].to_numpy()]

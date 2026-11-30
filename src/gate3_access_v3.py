@@ -7,7 +7,8 @@ v2에서 이어받은 것
 
 v3에서 바꾼 것: 칸·쉼터 연결 방식 (확정안 v26 4장 ③ "칸 중심과 쉼터를 가장 가까운 보행로 지점에 연결")
 - 칸 중심 → 가장 가까운 간선(엣지) 위의 투영점. 연결 거리 td > 50m인 칸은 '연결 안 됨'으로 제외.
-- 쉼터 → 가장 가까운 간선 위의 투영점. 연결 거리 sd > 50m인 쉼터는 계산에서 제외(칸과 같은 50m 제한, 개수 기록).
+- 쉼터 → 가장 가까운 간선 위의 투영점. 거리와 상관없이 모두 연결하고 연결 거리 sd를 경로에 더한다
+  (확정안 4장의 50m 제한은 칸에만 적용, 2026-11-30 결정). 진단용으로 --shelter-snap-max <m>을 주면 그 거리 초과 쉼터를 뺀다.
 - 구간 길이: 투영점→u = (투영 위치 / 간선 기하 길이) × 간선 length(OSM 길이), 투영점→v = length − 그 값.
 - 다중 출발 다익스트라: 가상 출발점 → 쉼터 간선의 양 끝 노드 u, v에 각각 (sd + 투영점→u), (sd + 투영점→v) 간선.
 - 칸 거리 = td + min( dist[u] + 투영점→u, dist[v] + 투영점→v,
@@ -62,14 +63,15 @@ def project(geom, tgt_xy):
     return td, ej, frac
 
 
-SHELTER_SNAP_MAX = 50.0   # 쉼터 연결 거리 제한(칸과 같은 50m). 진단용으로 --shelter-snap-max inf 가능
+SHELTER_SNAP_MAX = np.inf   # 쉼터 연결 거리 제한 없음(확정안 4장 50m 제한은 칸에만). 진단용으로 --shelter-snap-max 50 등
 
 
 def project_shelters(geom, src_xy):
     """쉼터 → 간선 투영점. 연결 거리 SHELTER_SNAP_MAX 초과 쉼터는 뺀다."""
     sd, se, sf = project(geom, src_xy)
     keep = sd <= SHELTER_SNAP_MAX
-    g0.log(f"  쉼터 간선 연결: {int(keep.sum())}/{len(sd)}곳 사용, {SHELTER_SNAP_MAX:g}m 초과 제외 {int((~keep).sum())}곳 (최대 {sd.max():.1f}m)")
+    lim = "제한 없음" if np.isinf(SHELTER_SNAP_MAX) else f"{SHELTER_SNAP_MAX:g}m 초과 제외 {int((~keep).sum())}곳"
+    g0.log(f"  쉼터 간선 연결: {int(keep.sum())}/{len(sd)}곳 사용({lim}), 연결 거리 50m 초과 {int((sd > 50).sum())}곳 (최대 {sd.max():.1f}m)")
     return sd[keep], se[keep], sf[keep]
 
 
@@ -121,7 +123,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--shelters", default=os.path.join(REV, "shelters_base_v2_review.csv"))
     ap.add_argument("--tag", default="v3")
-    ap.add_argument("--shelter-snap-max", type=float, default=50.0)
+    ap.add_argument("--shelter-snap-max", type=float, default=np.inf)
     a = ap.parse_args()
     global SHELTER_SNAP_MAX
     SHELTER_SNAP_MAX = a.shelter_snap_max
@@ -144,7 +146,7 @@ def main():
 
     pd.read_csv, pd.DataFrame.to_csv, pd.DataFrame.to_parquet = read_csv, to_csv, to_parquet
     gpd.GeoDataFrame.to_parquet = to_parquet
-    print(f"[v3] 칸·쉼터=간선 투영점 연결(칸 50m, 쉼터 {SHELTER_SNAP_MAX:g}m), 같은 간선 직접 거리 포함, 중복 합산 수정, shelters={os.path.relpath(a.shelters)}", flush=True)
+    print(f"[v3] 칸·쉼터=간선 투영점 연결(칸 50m 제한, 쉼터 {'제한 없음' if np.isinf(SHELTER_SNAP_MAX) else f'{SHELTER_SNAP_MAX:g}m'}), 같은 간선 직접 거리 포함, 중복 합산 수정, shelters={os.path.relpath(a.shelters)}", flush=True)
     g0.main()
 
 
