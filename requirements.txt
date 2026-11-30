@@ -7,3 +7,10 @@ scipy==1.13.1
 openpyxl==3.1.5
 matplotlib==3.10.0
 pytest==8.3.3
+
+# Gate 3 (쉼터 접근성) 공간 계산용 — src/build_osm_network.py, build_shelters.py, gate3_access.py
+# 2026-11-30 결과(output/gate3_*)는 Python 3.13, pandas 3.0.5, scipy 1.18.1 환경에서 계산됨
+pyrosm==0.29.1
+geopandas==1.2.0
+shapely==2.2.0
+pyproj==3.8.0
