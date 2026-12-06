@@ -1,75 +1,44 @@
 /**
- * 색 토큰. 상태 4색만 채도를 쓰고 나머지는 중립 회색.
- * 대비(WCAG): 글자색/배경 조합은 모두 4.5:1 이상이 되도록 골랐다(__tests__/contrast.test.ts에서 검사).
+ * 색 토큰(라이트 하나). 연한 하늘빛 회색 바탕 + 흰 카드, 강조색은 파랑 하나.
+ * 위험 상태(폭염 특보·오존 나쁨·복합)만 주황·빨강을 쓰고 평소 화면은 중립색으로 둔다.
+ * 대비(WCAG AA 4.5:1): 글자/바탕 조합은 __tests__/contrast.test.ts에서 검사한다.
+ * 다크 테마는 지금 빼 둔다(시스템 다크모드 대응은 추후, 리뷰로그 결정 참고).
  */
 export type StateKey = 'safe' | 'heat' | 'blind' | 'compound' | 'unknown';
 
+/** fg: 흰 카드 위 글자·아이콘 / solid: 경보 카드 바탕 / onSolid·onSolidSub: 그 위 글자 / soft: 아이콘 원·옅은 바탕 */
 export const status = {
-  light: {
-    safe: { fg: '#1B6E3E', solid: '#1B6E3E', onSolid: '#FFFFFF', tint: '#E8F3EC' },
-    heat: { fg: '#9A4A06', solid: '#A64F07', onSolid: '#FFFFFF', tint: '#FBF0E6' },
-    blind: { fg: '#B3261E', solid: '#B3261E', onSolid: '#FFFFFF', tint: '#FBEAEA' },
-    compound: { fg: '#7A1616', solid: '#6E1414', onSolid: '#FFFFFF', tint: '#F6E4E4' },
-    unknown: { fg: '#4A5058', solid: '#4A5058', onSolid: '#FFFFFF', tint: '#EEF0F2' },
-  },
-  dark: {
-    safe: { fg: '#6FD19A', solid: '#1B6E3E', onSolid: '#FFFFFF', tint: '#15261C' },
-    heat: { fg: '#F4A259', solid: '#A64F07', onSolid: '#FFFFFF', tint: '#2A1E12' },
-    blind: { fg: '#FF8A80', solid: '#B3261E', onSolid: '#FFFFFF', tint: '#2E1614' },
-    compound: { fg: '#FFB3AD', solid: '#6E1414', onSolid: '#FFFFFF', tint: '#2A1212' },
-    unknown: { fg: '#B8BEC6', solid: '#4A5058', onSolid: '#FFFFFF', tint: '#202326' },
-  },
+  safe: { fg: '#17784A', solid: '#17784A', onSolid: '#FFFFFF', onSolidSub: '#E3F4EA', soft: '#E6F4EC' },
+  heat: { fg: '#B04A06', solid: '#B04A06', onSolid: '#FFFFFF', onSolidSub: '#FFE9D9', soft: '#FDEEE3' },
+  blind: { fg: '#C42B2B', solid: '#C42B2B', onSolid: '#FFFFFF', onSolidSub: '#FFE5E5', soft: '#FCE9E9' },
+  compound: { fg: '#8A1C1C', solid: '#8A1C1C', onSolid: '#FFFFFF', onSolidSub: '#FFDCDC', soft: '#F7E6E6' },
+  unknown: { fg: '#5C6672', solid: '#5C6672', onSolid: '#FFFFFF', onSolidSub: '#EEF1F5', soft: '#EDF1F6' },
 } as const;
 
 export const neutral = {
-  light: {
-    bg: '#FFFFFF',
-    surface: '#F3F4F5',
-    text: '#14171A',
-    textSub: '#4A5058',
-    line: '#D5D9DE',
-    lineStrong: '#8A9099',
-    accent: '#14171A',
-    onAccent: '#FFFFFF',
-    disabled: '#6B717A',
-    banner: '#14171A',
-    onBanner: '#FFFFFF',
-  },
-  dark: {
-    bg: '#111315',
-    surface: '#1B1E21',
-    text: '#F2F3F4',
-    textSub: '#B8BEC6',
-    line: '#33383D',
-    lineStrong: '#6B717A',
-    accent: '#F2F3F4',
-    onAccent: '#111315',
-    disabled: '#8A9099',
-    banner: '#F2F3F4',
-    onBanner: '#111315',
-  },
-  /** 경보 화면(사각지대·복합) 배경: 밝은 모드에서도 어둡게 */
-  alert: {
-    bg: '#161212',
-    surface: '#221B1B',
-    text: '#F7F2F2',
-    textSub: '#CFC4C4',
-    line: '#3A2E2E',
-    lineStrong: '#7A6A6A',
-    accent: '#F7F2F2',
-    onAccent: '#161212',
-    disabled: '#9A8E8E',
-    banner: '#2A2222',
-    onBanner: '#F7F2F2',
-  },
+  bg: '#F2F5F9',          // 화면 바탕(아주 연한 하늘빛 회색)
+  card: '#FFFFFF',        // 카드
+  surface: '#EDF1F6',     // 카드 안 옅은 칸·아이콘 원·보조 버튼
+  text: '#141A24',
+  textSub: '#556170',
+  line: '#E3E8EF',        // 구분선
+  lineStrong: '#C3CCD7',  // 입력·선택 안 된 칸 테두리
+  accent: '#1F5FD6',      // 강조색(파랑) 하나
+  accentSoft: '#E8F0FD',  // 선택 상태 바탕
+  onAccent: '#FFFFFF',
+  disabled: '#8A94A3',
+  onSolidCircle: 'rgba(255,255,255,0.18)',   // 위험색 카드 위 아이콘 원
 } as const;
 
-/** 지도 채움: 안전 구가 흰 바탕에서 '빈 칸'처럼 보이지 않게 한 단계 진하게 */
+/** 지도 채움(반투명 겹침용 불투명 기준색). '정보 없음'은 회색 대신 옅은 점선 테두리와 함께 쓴다. */
 export const mapFill = {
-  light: { safe: '#A9D3B8', none: '#E3E6EA', hatch: '#FFFFFF' },
-  dark: { safe: '#2E5A40', none: '#2A2E33', hatch: '#000000' },
+  safe: '#3FA86E',
+  heat: '#E07A1F',
+  blind: '#D93B3B',
+  compound: '#8A1C1C',
+  unknown: '#A7B0BC',
 } as const;
-export const hatchOpacity = 0.45;
+export const mapFillOpacity = 0.45;
 
-export type Neutral = { [K in keyof typeof neutral.light]: string };
-export type StatusPalette = { [K in StateKey]: { fg: string; solid: string; onSolid: string; tint: string } };
+export type Neutral = { [K in keyof typeof neutral]: string };
+export type StatusPalette = { [K in StateKey]: { fg: string; solid: string; onSolid: string; onSolidSub: string; soft: string } };

@@ -2,11 +2,12 @@
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { Defs, G, Line, Path, Pattern, Rect } from 'react-native-svg';
+import Svg, { G, Path, Rect } from 'react-native-svg';
 import { api } from '../../api/endpoints';
 import type { GuStatus, StatusResponse } from '../../api/types';
 import seoul from '../../assets/seoul_gu.json';
 import { Button } from '../../components/Button';
+import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { ErrorBox, StaleNote } from '../../components/Notice';
 import { ScreenTitle } from '../../components/Section';
@@ -17,7 +18,7 @@ import { feelsLike, isAlertState, measuredAt, ozoneWord, STATE_ICON } from '../.
 import { useCachedFetch } from '../../state/cache';
 import { useLive } from '../../state/live';
 import { useSettings } from '../../state/settings';
-import { hatchOpacity, mapFill, radius, screenPad, space, StateKey, stroke, touch, useTheme } from '../../theme';
+import { mapFill, mapFillOpacity, radius, screenPad, space, StateKey, stroke, touch, useTheme } from '../../theme';
 
 type Layer = 'overlap' | 'ozone' | 'heat';
 
@@ -27,7 +28,7 @@ const pressProps = (fn: () => void) => (Platform.OS === 'web' ? { onClick: fn } 
 export default function MapScreen() {
   const { s, update } = useSettings();
   const { tick, meta } = useLive();
-  const { c, s: pal, dark } = useTheme();
+  const { c, s: pal } = useTheme();
   const { width } = useWindowDimensions();
   const [layer, setLayer] = useState<Layer>('overlap');
   const [sel, setSel] = useState<string | null>(s.gu);
@@ -42,10 +43,7 @@ export default function MapScreen() {
     if (layer === 'ozone') return g.ozone.grade == null ? 'unknown' : g.state === 'blind' || g.state === 'compound' ? 'blind' : 'safe';
     return warn ? 'heat' : 'safe';
   };
-  const mf = mapFill[dark ? 'dark' : 'light'];
-  const fill = (k: StateKey) => (k === 'safe' ? mf.safe : k === 'unknown' ? mf.none : pal[k].solid);
-  // 무늬로도 구분: 오존 위험 = 한 방향 빗금, 폭염+오존 = 교차 빗금
-  const pattern = (k: StateKey) => (k === 'blind' ? 'url(#hatch)' : k === 'compound' ? 'url(#cross)' : null);
+  const fill = (k: StateKey) => mapFill[k];
   const [allOpen, setAllOpen] = useState(false);
   const w = Math.min(width - screenPad * 2, 520);
   const h = (w * seoul.height) / seoul.width;
@@ -72,7 +70,7 @@ export default function MapScreen() {
       {st.stale ? <StaleNote savedAt={st.savedAt} onRetry={st.reload} /> : null}
 
       {cur && st.data ? (
-        <View style={[styles.card, { borderColor: c.line, backgroundColor: cur.state === 'safe' || cur.state === 'unknown' ? 'transparent' : pal[cur.state].tint }]}>
+        <Card style={{ gap: space.sm }}>
           <View accessible accessibilityLiveRegion="polite" accessibilityLabel={`${cur.gu}${cur.gu === s.gu ? ', 내 구' : ''}, ${cur.state_label}. ${ozoneWord(cur.ozone.grade)}, ${feelsLike(st.data.weather.feels_like_c)}, 폭염 특보 ${warn ? '발령 중' : '없음'}`} style={{ gap: space.sm }}>
           <View style={styles.row}>
             <Icon name={STATE_ICON[cur.state]} color={pal[cur.state].fg} size={24} />
@@ -87,7 +85,7 @@ export default function MapScreen() {
             </View>
             {cur.gu !== s.gu ? <Button kind="secondary" label="내 구로" onPress={() => update({ gu: cur.gu })} /> : null}
           </View>
-        </View>
+        </Card>
       ) : (
         <Txt tone="sub">구를 누르면 그 구 상태가 나와요</Txt>
       )}
@@ -95,22 +93,11 @@ export default function MapScreen() {
       {/* 지도 그림은 스크린리더에서 숨기고, 아래 '모든 구' 목록으로 같은 내용을 제공 */}
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Svg width={w} height={h} viewBox={`0 0 ${seoul.width} ${seoul.height}`}>
-          <Defs>
-            <Pattern id="hatch" patternUnits="userSpaceOnUse" width="14" height="14" patternTransform="rotate(45)">
-              <Line x1="0" y1="0" x2="0" y2="14" stroke={mf.hatch} strokeWidth="5" strokeOpacity={hatchOpacity} />
-            </Pattern>
-            <Pattern id="cross" patternUnits="userSpaceOnUse" width="14" height="14" patternTransform="rotate(45)">
-              <Line x1="0" y1="0" x2="0" y2="14" stroke={mf.hatch} strokeWidth="4" strokeOpacity={hatchOpacity} />
-              <Line x1="0" y1="0" x2="14" y2="0" stroke={mf.hatch} strokeWidth="4" strokeOpacity={hatchOpacity} />
-            </Pattern>
-          </Defs>
           {seoul.items.map((it) => {
             const k = keyOf(byGu[it.gu]);
-            const pt = pattern(k);
             return (
               <G key={it.gu} {...pressProps(() => setSel(it.gu))}>
-                <Path d={it.d} fill={fill(k)} stroke={c.bg} strokeWidth={3} />
-                {pt ? <Path d={it.d} fill={pt} /> : null}
+                <Path d={it.d} fill={fill(k)} fillOpacity={mapFillOpacity + 0.35} stroke={c.card} strokeWidth={3} />
               </G>
             );
           })}
@@ -127,16 +114,7 @@ export default function MapScreen() {
       <View style={styles.legend}>
         {legend.map((l) => (
           <View key={l.k} style={styles.legItem}>
-            <Svg width={18} height={18}>
-              <Defs>
-                <Pattern id={`lg-${l.k}`} patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
-                  <Line x1="0" y1="0" x2="0" y2="6" stroke={mf.hatch} strokeWidth="2" strokeOpacity={hatchOpacity} />
-                  {l.k === 'compound' ? <Line x1="0" y1="0" x2="6" y2="0" stroke={mf.hatch} strokeWidth="2" strokeOpacity={hatchOpacity} /> : null}
-                </Pattern>
-              </Defs>
-              <Rect x={1} y={1} width={16} height={16} rx={4} fill={fill(l.k)} stroke={c.lineStrong} />
-              {pattern(l.k) ? <Rect x={1} y={1} width={16} height={16} rx={4} fill={`url(#lg-${l.k})`} /> : null}
-            </Svg>
+            <Svg width={18} height={18}><Rect x={1} y={1} width={16} height={16} rx={5} fill={fill(l.k)} fillOpacity={mapFillOpacity + 0.35} /></Svg>
             <Txt>{l.t}</Txt>
           </View>
         ))}

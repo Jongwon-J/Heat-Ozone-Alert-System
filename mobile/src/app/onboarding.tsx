@@ -12,7 +12,7 @@ import { Txt } from '../components/Txt';
 import { requestPermission } from '../state/location';
 import { askNotification, supported } from '../state/notifications';
 import { useSettings } from '../state/settings';
-import { screenPad, space, stroke, touch, useTheme } from '../theme';
+import { screenPad, space, touch, useTheme } from '../theme';
 
 export default function Onboarding() {
   const { s, update } = useSettings();
@@ -61,11 +61,11 @@ export default function Onboarding() {
           </>
         ) : null}
       </ScrollView>
-      <View style={[styles.footer, { borderTopColor: c.line }]}>
-        {step === 0 ? <Button big label="다음" disabled={!gu} onPress={() => { update({ gu }); next(); }} /> : null}
-        {step === 1 ? <Button big label="위치 허용하기" onPress={async () => { await requestPermission(); next(); }} /> : null}
-        {step === 2 ? <Button big label="알림 허용하기" onPress={async () => { await askNotification(); finish(); }} /> : null}
-        {step > 0 ? <Button kind="secondary" label="나중에 할게요" onPress={next} /> : null}
+      <View style={styles.footer}>
+        {step === 0 ? <Button big kind="primary" label="다음" disabled={!gu} onPress={() => { update({ gu }); next(); }} /> : null}
+        {step === 1 ? <Button big kind="primary" label="위치 허용하기" onPress={async () => { await requestPermission(); next(); }} /> : null}
+        {step === 2 ? <Button big kind="primary" label="알림 허용하기" onPress={async () => { await askNotification(); finish(); }} /> : null}
+        {step > 0 ? <Button kind="ghost" label="나중에 할게요" onPress={next} /> : null}
       </View>
     </SafeAreaView>
   );
@@ -76,5 +76,5 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: screenPad },
   skip: { minHeight: touch, paddingHorizontal: screenPad, justifyContent: 'center' },
   body: { padding: screenPad, gap: space.lg },
-  footer: { padding: screenPad, gap: space.sm, borderTopWidth: stroke.divider },
+  footer: { padding: screenPad, gap: space.xs },
 });

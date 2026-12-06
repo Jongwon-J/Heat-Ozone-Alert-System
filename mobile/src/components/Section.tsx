@@ -1,24 +1,42 @@
 import React from 'react';
 import { View, ViewStyle } from 'react-native';
-import { section, space } from '../theme';
+import { radii, section, space, useTheme } from '../theme';
 import { Txt } from './Txt';
 
-/** 화면 안 덩어리 하나: 위 간격 32, 제목과 내용 사이 8. 제목은 모든 화면에서 같은 모양(label·보조색). */
-export function Section({ title, first, children, style }: { title?: string; first?: boolean; children: React.ReactNode; style?: ViewStyle }) {
+/** 화면 안 덩어리 하나: 제목(작은 회색) + 내용. */
+export function Section({ title, first, children, style, right }: { title?: string; first?: boolean; children: React.ReactNode; style?: ViewStyle; right?: React.ReactNode }) {
   return (
     <View style={[{ gap: section.gap, marginTop: first ? 0 : section.marginTop - space.lg }, style]}>
-      {title ? <Txt v="label" tone="sub" accessibilityRole="header">{title}</Txt> : null}
+      {title ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xs }}>
+          <Txt v="label" tone="sub" accessibilityRole="header">{title}</Txt>
+          {right}
+        </View>
+      ) : null}
       {children}
     </View>
   );
 }
 
-/** 탭 화면 제목 줄: 높이 48 고정(오른쪽 버튼이 있든 없든 제목 위치가 같게). */
-export function ScreenTitle({ title, right }: { title: string; right?: React.ReactNode }) {
+/** 탭 화면 제목 줄: 높이 48 고정. */
+export function ScreenTitle({ title, right, sub }: { title: string; right?: React.ReactNode; sub?: string }) {
   return (
-    <View style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-      <Txt v="title" accessibilityRole="header">{title}</Txt>
+    <View style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
+      <View style={{ flex: 1 }}>
+        <Txt v="title" accessibilityRole="header">{title}</Txt>
+        {sub ? <Txt v="caption" tone="sub">{sub}</Txt> : null}
+      </View>
       {right}
+    </View>
+  );
+}
+
+/** 작은 알약 배지(회색 기본). 오래된 값·닫힘·같은 건물 등. */
+export function Badge({ label, color, bg }: { label: string; color?: string; bg?: string }) {
+  const { c } = useTheme();
+  return (
+    <View style={{ alignSelf: 'flex-start', borderRadius: radii.pill, paddingHorizontal: space.sm, paddingVertical: 2, backgroundColor: bg ?? c.surface }}>
+      <Txt v="caption" color={color ?? c.textSub}>{label}</Txt>
     </View>
   );
 }

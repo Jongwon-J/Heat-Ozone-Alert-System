@@ -2,7 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLive } from '../state/live';
-import { screenPad, space, useTheme, stroke } from '../theme';
+import { screenPad, space, useTheme } from '../theme';
 import { DemoBanner } from './DemoBanner';
 import { EventBanner } from './EventBanner';
 import { Icon } from './Icon';
@@ -14,14 +14,14 @@ function OfflineBand() {
   const { c } = useTheme();
   if (online) return null;
   return (
-    <View accessibilityLiveRegion="polite" style={[styles.offline, { backgroundColor: c.surface, borderBottomColor: c.line }]}>
-      <Icon name="WifiOff" color={c.textSub} size={20} />
-      <Txt tone="sub">인터넷이 끊겼어요</Txt>
+    <View accessibilityLiveRegion="polite" style={[styles.offline, { backgroundColor: c.surface }]}>
+      <Icon name="WifiOff" color={c.textSub} size={18} />
+      <Txt v="caption" tone="sub">인터넷 연결 없음</Txt>
     </View>
   );
 }
 
-/** 화면 틀: 상단 데모 띠(항상) + 앱 안 알림 배너 + 스크롤 본문 + 하단 고정 영역(엄지 닿는 곳). */
+/** 화면 틀: 연한 바탕 + 상단 데모 띠·알림 배너 + 스크롤 본문(카드들) + 하단 고정 영역. */
 export function Screen({ children, footer, scroll = true }: { children: React.ReactNode; footer?: React.ReactNode; scroll?: boolean }) {
   const { c } = useTheme();
   return (
@@ -34,14 +34,14 @@ export function Screen({ children, footer, scroll = true }: { children: React.Re
       ) : (
         <View style={[styles.body, { flex: 1 }]}>{children}</View>
       )}
-      {footer ? <View style={[styles.footer, { borderTopColor: c.line, backgroundColor: c.bg }]}>{footer}</View> : null}
+      {footer ? <View style={[styles.footer, { backgroundColor: c.bg }]}>{footer}</View> : null}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  body: { paddingHorizontal: screenPad, paddingTop: space.lg, paddingBottom: space.xxl, gap: space.lg },
-  offline: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: screenPad, paddingVertical: space.sm, borderBottomWidth: stroke.divider },
-  footer: { paddingHorizontal: screenPad, paddingVertical: space.md, borderTopWidth: stroke.divider },
+  body: { paddingHorizontal: screenPad, paddingTop: space.md, paddingBottom: space.xxl, gap: space.lg },
+  offline: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: screenPad, paddingVertical: space.xs + 2 },
+  footer: { paddingHorizontal: screenPad, paddingVertical: space.md },
 });

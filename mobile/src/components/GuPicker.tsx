@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GU_LIST } from '../logic/gu';
-import { radius, screenPad, space, touch, useTheme, stroke, iconSize } from '../theme';
+import { radii, screenPad, space, touch, useTheme, stroke } from '../theme';
 import { Icon } from './Icon';
 import { Txt } from './Txt';
 
@@ -22,11 +22,11 @@ export function GuGrid({ value, onPick }: { value: string | null; onPick: (gu: s
             accessibilityState={{ checked: on }}
             accessibilityLabel={g}
             onPress={() => onPick(g)}
-            style={[styles.cell, cellW ? { width: cellW } : null, { borderColor: on ? c.accent : c.lineStrong, backgroundColor: on ? c.accent : 'transparent' }]}
+            style={[styles.cell, cellW ? { width: cellW } : null, on ? { borderColor: c.accent, backgroundColor: c.accentSoft } : { borderColor: 'transparent', backgroundColor: c.card }]}
           >
             <View style={styles.cellIn}>
-              {on ? <Icon name="Check" color={c.onAccent} size={iconSize.sm} /> : null}
-              <Txt v="label" color={on ? c.onAccent : c.text}>{g}</Txt>
+              {on ? <Icon name="Check" color={c.accent} size={16} /> : null}
+              <Txt v="label" color={on ? c.accent : c.text}>{g}</Txt>
             </View>
           </Pressable>
         );
@@ -35,18 +35,20 @@ export function GuGrid({ value, onPick }: { value: string | null; onPick: (gu: s
   );
 }
 
-export function GuPicker({ visible, value, onClose, onPick }: { visible: boolean; value: string | null; onClose: () => void; onPick: (gu: string) => void }) {
+/** top: 격자 위에 넣을 것(예: '현재 위치로 자동' 버튼, 서울 밖 안내) */
+export function GuPicker({ visible, value, onClose, onPick, title = '구 고르기', top }: { visible: boolean; value: string | null; onClose: () => void; onPick: (gu: string) => void; title?: string; top?: React.ReactNode }) {
   const { c } = useTheme();
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-        <View style={[styles.head, { borderBottomColor: c.line }]}>
-          <Txt v="heading">구 고르기</Txt>
+        <View style={styles.head}>
+          <Txt v="heading">{title}</Txt>
           <Pressable accessibilityRole="button" accessibilityLabel="닫기" onPress={onClose} style={styles.close}>
             <Icon name="X" color={c.text} />
           </Pressable>
         </View>
-        <ScrollView contentContainerStyle={{ padding: screenPad }}>
+        <ScrollView contentContainerStyle={{ padding: screenPad, gap: space.lg }}>
+          {top}
           <GuGrid value={value} onPick={(g) => { onPick(g); onClose(); }} />
         </ScrollView>
       </SafeAreaView>
@@ -56,8 +58,8 @@ export function GuPicker({ visible, value, onClose, onPick }: { visible: boolean
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  cell: { minHeight: touch, width: '31.5%', alignItems: 'center', justifyContent: 'center', borderWidth: stroke.control, borderRadius: radius },
+  cell: { minHeight: touch, width: '31.5%', alignItems: 'center', justifyContent: 'center', borderWidth: stroke.focus, borderRadius: radii.control },
   cellIn: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: screenPad, borderBottomWidth: stroke.divider },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: screenPad },
   close: { width: touch, height: touch, alignItems: 'center', justifyContent: 'center' },
 });

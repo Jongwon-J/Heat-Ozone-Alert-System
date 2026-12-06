@@ -1,11 +1,23 @@
-/** 간격 4 단위. 모서리는 8 하나, 그림자 없음. 터치 최소 48dp. */
+/** 간격 4 단위. 터치 최소 48dp. */
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
-export const radius = 8;
+/** 모서리: 카드 22, 누르는 것 14, 칩·배지 999(알약) */
+export const radii = { card: 22, control: 14, pill: 999 } as const;
+export const radius = radii.control;
 export const touch = 48;
 export const screenPad = 20;
-export const iconSize = { sm: 20, md: 24, lg: 32, xl: 40 } as const;
-export const iconStroke = 2;
-/** 선 두께 세 가지: 구분선 1, 누를 수 있는 테두리 1.5, 강조 2 */
-export const stroke = { divider: 1, control: 1.5, focus: 2 } as const;
-/** 섹션 간격: 섹션 사이 32, 섹션 제목과 내용 사이 8 */
-export const section = { gap: space.sm, marginTop: space.xxl } as const;
+export const cardPad = 20;
+export const iconSize = { sm: 18, md: 22, lg: 28, xl: 36 } as const;
+/** 선 아이콘 두께(얇게) */
+export const iconStroke = 1.75;
+/** 선 두께: 구분선 1, 입력 테두리 1, 선택 테두리 1.5 */
+export const stroke = { divider: 1, control: 1, focus: 1.5 } as const;
+/** 섹션 간격: 카드 사이 16, 섹션 제목과 내용 8 */
+export const section = { gap: space.sm, marginTop: space.xl } as const;
+/** 그림자: 아주 옅게 한 단계 */
+export const shadow = {
+  shadowColor: '#1B2A41',
+  shadowOpacity: 0.06,
+  shadowRadius: 16,
+  shadowOffset: { width: 0, height: 4 },
+  elevation: 2,
+} as const;

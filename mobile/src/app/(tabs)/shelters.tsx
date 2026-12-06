@@ -9,6 +9,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { api } from '../../api/endpoints';
 import type { NearestResponse, Shelter, TravelMode } from '../../api/types';
 import { Button } from '../../components/Button';
+import { Card } from '../../components/Card';
 import { GuPicker } from '../../components/GuPicker';
 import { Icon } from '../../components/Icon';
 import { Screen } from '../../components/Screen';
@@ -22,7 +23,7 @@ import { canAskLocation, lastPosition, locateOnce, requestPermission } from '../
 import { chooseRouteApp, openRoute } from '../../state/route';
 import { useSettings } from '../../state/settings';
 import { filterShelters, loadAllShelters, nearestOffline } from '../../state/shelterCache';
-import { radius, space, stroke, useTheme } from '../../theme';
+import { radius, space, useTheme } from '../../theme';
 
 type Phase = 'locating' | 'loading' | 'ready' | 'denied' | 'byGu' | 'offline' | 'error';
 type Opts = { relocate?: boolean; m?: TravelMode; indoor?: boolean; worker?: boolean };
@@ -143,7 +144,7 @@ export default function Shelters() {
   return (
     <Screen>
       <ScreenTitle title={byGuMode ? '쉼터' : '가까운 쉼터'} right={phase !== 'denied' ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="내 위치 기준으로 다시 찾기" onPress={() => load({ relocate: true })} style={[styles.locBtn, { borderColor: c.lineStrong }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="내 위치 기준으로 다시 찾기" onPress={() => load({ relocate: true })} style={[styles.locBtn, { backgroundColor: c.card }]}>
           <Icon name="LocateFixed" color={c.text} size={20} />
           <Txt v="label">내 위치</Txt>
         </Pressable>
@@ -172,7 +173,7 @@ export default function Shelters() {
             <Button kind="secondary" label="다른 구" onPress={() => setPicker(true)} />
           </View>
           {phase === 'denied' ? (
-            <Button icon="LocateFixed" label="위치 켜고 가까운 순으로 보기" onPress={async () => {
+            <Button kind="primary" icon="LocateFixed" label="위치 켜고 가까운 순으로 보기" onPress={async () => {
               // 다시 묻지 못하는 상태면 휴대폰 설정으로
               if (!(await canAskLocation())) return Linking.openSettings();
               await requestPermission();
@@ -224,7 +225,7 @@ function Row({ rank, it, mode, origin, straight, hideTime, primary }: { rank: nu
   // 이동 수단은 위에서 이미 골랐으므로 오른쪽 칸엔 시간만(이름보다 작게)
   const short = t.distanceOnly ? t.main.replace(/^도로 /, '') : t.main.replace(/^\S+ /, '');
   return (
-    <View style={[styles.row, { borderBottomColor: c.line }]}>
+    <Card style={styles.row}>
       <View accessible accessibilityLabel={`${rank}번 ${shelterName(it.name)}${timeA11y}, ${meta}, ${hoursText(it.hours)}, ${addr ?? '주소 준비 중'}`} style={[styles.rowTop, closed && { opacity: 0.7 }]}>
         <Txt tone="sub" style={styles.rank}>{rank}</Txt>
         <View style={{ flex: 1, gap: 2 }}>
@@ -242,23 +243,23 @@ function Row({ rank, it, mode, origin, straight, hideTime, primary }: { rank: nu
       </View>
       <View style={styles.rowBtns}>
         <View style={{ flex: 1 }}>
-          <Button kind={primary ? 'primary' : 'secondary'} icon="Navigation" label="길찾기" a11yLabel={`${it.name} 길찾기`}
+          <Button kind="secondary" icon="Navigation" label="길찾기" a11yLabel={`${it.name} 길찾기`}
             a11yHint={`${MODE_LABEL[mode]} 길찾기를 카카오맵으로 열어요`} onPress={() => openRoute(it, origin, mode)} />
         </View>
         <Button kind="secondary" icon="ExternalLink" label="다른 지도 앱" a11yLabel={`${it.name}, 다른 지도 앱으로 길찾기`} onPress={() => chooseRouteApp(it, origin, mode)} />
       </View>
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  locBtn: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md, borderWidth: stroke.control, borderRadius: radius },
+  locBtn: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md, borderRadius: radius },
   toggles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   guRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  row: { paddingVertical: space.lg, borderBottomWidth: stroke.divider, gap: space.md },
+  row: { gap: space.md, marginBottom: space.md },
   rowTop: { flexDirection: 'row', gap: space.md },
   rank: { width: space.xl },
   time: { alignItems: 'flex-end', minWidth: 56 },
-  rowBtns: { flexDirection: 'row', gap: space.sm, paddingLeft: space.xl + space.md },
+  rowBtns: { flexDirection: 'row', gap: space.sm },
 });
 

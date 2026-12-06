@@ -3,7 +3,7 @@ import React, { useEffect } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 import { useLive } from '../state/live';
 import { useSettings } from '../state/settings';
-import { screenPad, space, stroke, touch, useTheme } from '../theme';
+import { radii, screenPad, shadow, space, touch, useTheme } from '../theme';
 import { Icon } from './Icon';
 import { Txt } from './Txt';
 
@@ -12,7 +12,7 @@ import { Txt } from './Txt';
  * 홈이 같은 구 경보를 이미 크게 보여 줄 때와 쉼터 화면에서는 숨긴다.
  */
 export function EventBanner() {
-  const { banner, dismissBanner, homeAlert } = useLive();
+  const { banner, dismissBanner } = useLive();
   const { s: st } = useSettings();
   const path = usePathname();
   const { c, s } = useTheme();
@@ -22,7 +22,7 @@ export function EventBanner() {
   }, [banner?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!banner) return null;
   if (path.startsWith('/shelters')) return null;
-  if (path === '/' && banner.kind === 'issue' && banner.gu === st.gu && homeAlert) return null;
+  if (path === '/' && banner.kind === 'issue' && banner.gu === st.gu) return null;   // 홈 상태 카드가 이미 크게 보여 줌
   if (path === '/map' && banner.kind === 'issue' && banner.gu === st.gu) return null;   // 지도 위 내 구 카드와 중복
   const tone = banner.kind === 'issue' ? s[banner.state === 'compound' ? 'compound' : 'blind'] : banner.kind === 'release' ? s.safe : s.unknown;
   const go = () => {
@@ -31,7 +31,7 @@ export function EventBanner() {
     else router.push({ pathname: '/', params: banner.kind === 'forecast' ? { focus: 'tomorrow' } : {} });
   };
   return (
-    <View accessibilityLiveRegion="assertive" style={[styles.wrap, { borderBottomColor: c.line, backgroundColor: c.surface }]}>
+    <View accessibilityLiveRegion="assertive" style={[styles.wrap, { backgroundColor: c.card }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${banner.title}. ${banner.body}`} onPress={go} style={styles.main}>
         <Icon name={banner.kind === 'issue' ? 'TriangleAlert' : banner.kind === 'release' ? 'CircleCheck' : 'Bell'} color={tone.fg} size={20} />
         <Txt v="label" numberOfLines={1} style={{ flex: 1 }}>{banner.title}</Txt>
@@ -45,7 +45,7 @@ export function EventBanner() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: stroke.divider },
-  main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: screenPad, minHeight: touch },
+  wrap: { flexDirection: 'row', alignItems: 'center', marginHorizontal: screenPad, marginTop: space.sm, borderRadius: radii.control, ...shadow },
+  main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: space.lg, minHeight: touch },
   close: { width: touch, height: touch, alignItems: 'center', justifyContent: 'center' },
 });

@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { apiBase } from '../../api/client';
 import { Button } from '../../components/Button';
+import { Card } from '../../components/Card';
 import { GuPicker } from '../../components/GuPicker';
 import { Icon } from '../../components/Icon';
 import { Screen } from '../../components/Screen';
@@ -51,10 +52,12 @@ export default function SettingsScreen() {
       <ScreenTitle title="설정" />
 
       <Section title="내 구" first>
-        <Pressable accessibilityRole="button" accessibilityLabel={`내 구 ${s.gu ?? '없음'}, 바꾸기`} onPress={() => setPicker(true)} style={[styles.row, { borderBottomColor: c.line }]}>
-          <Txt v="bodyLg" style={{ flex: 1 }}>{s.gu ?? '고르지 않음'}</Txt>
-          <Icon name="ChevronRight" color={c.textSub} />
-        </Pressable>
+        <Card pad={0}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`내 구 ${s.gu ?? '없음'}, 바꾸기`} onPress={() => setPicker(true)} style={[styles.row, styles.last]}>
+            <Txt v="bodyLg" style={{ flex: 1 }}>{s.gu ?? '고르지 않음'}</Txt>
+            <Icon name="ChevronRight" color={c.textSub} />
+          </Pressable>
+        </Card>
       </Section>
 
       <Section title="주로 쓰는 이동 수단">
@@ -71,9 +74,11 @@ export default function SettingsScreen() {
         {supported && notifPerm === 'granted' && !remotePush ? (
           <Txt tone="sub">이 기기에선 앱이 열려 있을 때만 알림이 와요(Expo Go 제한)</Txt>
         ) : null}
+        <Card pad={0}>
         <SwitchRow label="오존 나쁨 알림" sub="내 구 오존이 나빠지면 하루 2번까지, 다시 괜찮아지면 한 번 알림이 와요" value={s.alerts} onChange={(v) => setAlerts('alerts', v)} />
         <SwitchRow label="내일 예보 알림" sub="매일 저녁 7시, 내일 오존이 나쁠 것 같으면 알림이 와요" value={s.forecast} onChange={(v) => setAlerts('forecast', v)} />
-        <SwitchRow label="알림에 가까운 쉼터 넣기" sub="알림에 가장 가까운 쉼터가 같이 와요, 위치는 100m 단위로 3시간만 써요" value={s.shareLocation} onChange={setShare} />
+        <SwitchRow label="알림에 가까운 쉼터 넣기" sub="알림에 가장 가까운 쉼터가 같이 와요, 위치는 100m 단위로 3시간만 써요" value={s.shareLocation} onChange={setShare} last />
+        </Card>
         {!supported ? <Txt tone="sub">웹에서는 알림이 앱 화면 위에 떠요</Txt> : null}
       </Section>
 
@@ -87,7 +92,7 @@ export default function SettingsScreen() {
         <Button kind="secondary" label="처음 안내 다시 보기" onPress={() => { update({ onboarded: false }); router.replace('/onboarding'); }} />
       </Section>
 
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: dev }} onPress={() => setDev(!dev)} style={[styles.row, { borderBottomColor: c.line }]}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: dev }} onPress={() => setDev(!dev)} style={[styles.row, styles.last]}>
         <Txt v="label" tone="sub" style={{ flex: 1 }}>발표·개발용</Txt>
         <Icon name={dev ? 'ChevronUp' : 'ChevronDown'} color={c.textSub} />
       </Pressable>
@@ -103,8 +108,8 @@ export default function SettingsScreen() {
                   const on = (s.demoDate ?? demo.date) === d.date;
                   return (
                     <Pressable key={d.date} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => update({ demoDate: d.date })}
-                      style={[styles.dateRow, { borderColor: on ? c.text : c.lineStrong, borderWidth: on ? stroke.focus : stroke.control }]}>
-                      <Icon name={on ? 'CircleCheck' : 'Circle'} color={on ? c.text : c.textSub} size={20} />
+                      style={[styles.dateRow, on ? { borderColor: c.accent, backgroundColor: c.accentSoft } : { borderColor: c.line, backgroundColor: c.card }]}>
+                      <Icon name={on ? 'CircleCheck' : 'Circle'} color={on ? c.accent : c.textSub} size={20} />
                       <View style={{ flex: 1 }}>
                         <Txt v="label">{demoDateText(d.date)}</Txt>
                         <Txt tone="sub">{d.title}</Txt>
@@ -117,6 +122,7 @@ export default function SettingsScreen() {
             <Segmented label="재생 속도(1시간당)" value={String(s.demoSecondsPerHour) as '10' | '20' | '40'} onChange={(v) => update({ demoSecondsPerHour: Number(v) })}
               items={[{ key: '10', label: '10초' }, { key: '20', label: '20초' }, { key: '40', label: '40초' }]} />
             <Button
+              kind="primary"
               icon={demo.running ? 'Square' : 'Play'}
               label={demo.running ? '재생 멈추기' : '재생 시작'}
               disabled={busy}
@@ -149,7 +155,7 @@ export default function SettingsScreen() {
           autoCapitalize="none"
           autoCorrect={false}
           accessibilityLabel="서버 주소"
-          style={[styles.input, { borderColor: c.lineStrong, color: c.text }]}
+          style={[styles.input, { borderColor: c.lineStrong, color: c.text, backgroundColor: c.card }]}
         />
         <Button kind="secondary" label="서버 주소 저장" onPress={() => update({ apiUrl: url.trim() || null })} />
       </Section>
@@ -163,10 +169,10 @@ export default function SettingsScreen() {
 }
 
 
-function SwitchRow({ label, sub, value, onChange }: { label: string; sub: string; value: boolean; onChange: (v: boolean) => void }) {
+function SwitchRow({ label, sub, value, onChange, last }: { label: string; sub: string; value: boolean; onChange: (v: boolean) => void; last?: boolean }) {
   const { c } = useTheme();
   return (
-    <Pressable accessibilityRole="switch" accessibilityState={{ checked: value }} accessibilityLabel={label} accessibilityHint={sub} onPress={() => onChange(!value)} style={[styles.row, { borderBottomColor: c.line }]}>
+    <Pressable accessibilityRole="switch" accessibilityState={{ checked: value }} accessibilityLabel={label} accessibilityHint={sub} onPress={() => onChange(!value)} style={[styles.row, { borderBottomColor: c.line }, last && styles.last]}>
       <View style={{ flex: 1, gap: 2 }}>
         <Txt v="bodyLg">{label}</Txt>
         <Txt tone="sub">{sub}</Txt>
@@ -177,8 +183,9 @@ function SwitchRow({ label, sub, value, onChange }: { label: string; sub: string
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touch, paddingVertical: space.sm, borderBottomWidth: stroke.divider },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.md, paddingHorizontal: space.lg + 2, borderBottomWidth: stroke.divider },
+  last: { borderBottomWidth: 0 },
   warn: { borderWidth: stroke.control, borderRadius: radius, padding: space.md, gap: space.sm },
-  dateRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderRadius: radius, padding: space.md, minHeight: touch },
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderRadius: radius, padding: space.md, minHeight: touch, borderWidth: stroke.focus },
   input: { minHeight: touch, borderWidth: stroke.control, borderRadius: radius, paddingHorizontal: space.md, ...T.body },
 });

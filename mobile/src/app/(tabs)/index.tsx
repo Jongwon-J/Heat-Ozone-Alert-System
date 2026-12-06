@@ -9,7 +9,8 @@ import { api } from '../../api/endpoints';
 import type { GuStatus, Shelter, StatusResponse, Tomorrow } from '../../api/types';
 import { Button } from '../../components/Button';
 import { GuPicker } from '../../components/GuPicker';
-import { Icon } from '../../components/Icon';
+import { Card } from '../../components/Card';
+import { Icon, IconCircle } from '../../components/Icon';
 import { ErrorBox, StaleNote } from '../../components/Notice';
 import { Screen } from '../../components/Screen';
 import { Section } from '../../components/Section';
@@ -22,14 +23,14 @@ import { lastPosition, locateOnce, permissionState } from '../../state/location'
 import { supported } from '../../state/notifications';
 import { openRoute } from '../../state/route';
 import { useSettings } from '../../state/settings';
-import { radius, screenPad, space, stroke, ThemeScope, touch, useTheme } from '../../theme';
+import { radius, space, stroke, touch, useTheme } from '../../theme';
 
 type St = ReturnType<typeof useCachedFetch<StatusResponse>>;
 type Tm = ReturnType<typeof useCachedFetch<Tomorrow>>;
 
 export default function Home() {
   const { s, update } = useSettings();
-  const { tick, meta, setHomeAlert } = useLive();
+  const { tick, meta } = useLive();
   const { focus } = useLocalSearchParams<{ focus?: string }>();
   const demoRunning = !!meta?.demo?.running && meta.demo.phase !== 'ended';
   const st = useCachedFetch<StatusResponse>(s.gu ? `status:${s.gu}` : null, () => api.status(s.gu!), demoRunning ? tick : Math.floor(tick / 5));
@@ -39,7 +40,6 @@ export default function Home() {
   const raw = st.data?.items[0];
   const item = raw && raw.gu === s.gu ? raw : undefined;      // 다른 구 값이 남아 보이지 않게
   const alert = !!item && isAlertState(item.state);
-  useEffect(() => setHomeAlert(alert), [alert, setHomeAlert]);
   // 예보 알림으로 들어온 표시는 한 번만 쓰고 지운다. 경보가 오면 상태가 다시 맨 위.
   useEffect(() => {
     if (focus === 'tomorrow') {
@@ -51,24 +51,25 @@ export default function Home() {
     if (alert) setFocusT(false);
   }, [alert]);
   return (
-    <ThemeScope alert={alert}>
+    <>
       <HomeBody st={st} tm={tm} item={item} onPickGu={() => setPicker(true)} focusTomorrow={focusT}
         prevEvening={meta?.demo?.running === true && meta.demo.phase === 'prev_evening'} />
       <GuPicker visible={picker} value={s.gu} onClose={() => setPicker(false)} onPick={(g) => update({ gu: g })} />
-    </ThemeScope>
+    </>
   );
 }
 
 function HomeBody({ st, tm, item, onPickGu, focusTomorrow, prevEvening }: {
   st: St; tm: Tm; item: GuStatus | undefined; onPickGu: () => void; focusTomorrow: boolean; prevEvening: boolean;
 }) {
-  const { c, s: pal, alert } = useTheme();
+  const { c, s: pal } = useTheme();
   const { s } = useSettings();
   const { notifPerm, online } = useLive();
   const data = st.data;
   const state = item?.state ?? 'unknown';
   const tone = pal[state];
-  const wantsShelter = alert || state === 'heat';
+  const alert = isAlertState(state) || state === 'heat';      // 위험 상태면 상태 카드 전체를 위험색으로
+  const wantsShelter = alert;
   const [near, setNear] = useState<{ it: Shelter; pos: { lat: number; lon: number } } | null>(null);
   const [detail, setDetail] = useState(false);
   const prevState = useRef<string | null>(null);
@@ -101,7 +102,7 @@ function HomeBody({ st, tm, item, onPickGu, focusTomorrow, prevEvening }: {
       <Screen>
         <Txt v="title">어느 구에서 주로 일하세요?</Txt>
         <Txt tone="sub">구를 고르면 그 구의 오존·폭염 상태가 첫 화면에 나와요</Txt>
-        <Button big label="구 고르기" onPress={onPickGu} />
+        <Button big kind="primary" label="구 고르기" onPress={onPickGu} />
       </Screen>
     );
   }
@@ -109,10 +110,10 @@ function HomeBody({ st, tm, item, onPickGu, focusTomorrow, prevEvening }: {
   const goList = () => router.push({ pathname: '/shelters', params: wantsShelter ? { from: 'alert' } : {} });
   const nearTime = near ? travelMain(near.it, s.travelMode).main : '';
   const footer = wantsShelter && near ? (
-    <Button big icon="Navigation" label={`길찾기 · ${nearTime}`} a11yLabel={`${near.it.name}까지 길찾기, ${nearTime}`}
+    <Button big kind="primary" icon="Navigation" label={`길찾기 · ${nearTime}`} a11yLabel={`${near.it.name}까지 길찾기, ${nearTime}`}
       onPress={() => openRoute(near.it, near.pos, s.travelMode)} />
   ) : (
-    <Button big icon="Building2" label={!data && !online ? '저장된 쉼터 보기' : '가까운 쉼터 보기'} onPress={goList} />
+    <Button big kind="primary" icon="Building2" label={!data && !online ? '저장된 쉼터 보기' : '가까운 쉼터 보기'} onPress={goList} />
   );
 
   // 예보: 지금 이미 폭염 특보 중이면 '폭염도 가능' 대신 오존만 말한다
@@ -168,17 +169,14 @@ function HomeBody({ st, tm, item, onPickGu, focusTomorrow, prevEvening }: {
 
       {!prevEvening && item && data ? (
         <>
-          <View
-            accessible
-            accessibilityRole="summary"
-            accessibilityLiveRegion="polite"
-            accessibilityLabel={`${s.gu} ${item.state_label}. ${item.headline}. ${item.subline}`}
-            style={[styles.hero, { backgroundColor: alert ? tone.solid : state === 'heat' ? tone.tint : 'transparent' }]}
-          >
-            <Icon name={STATE_ICON[state]} color={alert ? tone.onSolid : tone.fg} size={32} />
-            <Txt v="display" color={alert ? tone.onSolid : c.text}>{item.headline}</Txt>
-            <Txt v="bodyLg" color={alert ? tone.onSolid : c.text}>{item.subline}</Txt>
-          </View>
+          <Card bg={alert ? tone.solid : undefined} style={{ gap: space.sm }}>
+            <View accessible accessibilityRole="summary" accessibilityLiveRegion="polite"
+              accessibilityLabel={`${s.gu} ${item.state_label}. ${item.headline}. ${item.subline}`} style={{ gap: space.sm }}>
+              <IconCircle name={STATE_ICON[state]} color={alert ? tone.onSolid : tone.fg} bg={alert ? c.onSolidCircle : tone.soft} />
+              <Txt v="hero" color={alert ? tone.onSolid : c.text}>{item.headline}</Txt>
+              <Txt color={alert ? tone.onSolidSub : c.textSub}>{item.subline}</Txt>
+            </View>
+          </Card>
 
           {wantsShelter && near ? (
             <Section title="가장 가까운 실내 쉼터" first>
@@ -229,7 +227,6 @@ const styles = StyleSheet.create({
   guRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: touch },
   guBtn: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: touch },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  hero: { gap: space.sm, paddingHorizontal: screenPad, paddingVertical: space.xl, marginHorizontal: -screenPad },
   facts: { flexDirection: 'row', borderTopWidth: stroke.divider, borderBottomWidth: stroke.divider, paddingVertical: space.md },
   fact: { flex: 1, gap: space.xs },
   focus: { borderWidth: stroke.focus, borderRadius: radius, padding: space.lg },

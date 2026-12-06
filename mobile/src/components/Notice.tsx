@@ -1,38 +1,40 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ago } from '../logic/status';
-import { radius, space, stroke, useTheme } from '../theme';
+import { space, useTheme } from '../theme';
 import { Button } from './Button';
-import { Icon } from './Icon';
+import { Card } from './Card';
+import { IconCircle } from './Icon';
 import { Txt } from './Txt';
 
 /** 연결이 끊겼을 때 마지막으로 받은 값의 시각 */
 export function StaleNote({ savedAt, onRetry }: { savedAt: number | null; onRetry: () => void }) {
   const { c } = useTheme();
   return (
-    <View style={[styles.row, { borderColor: c.line }]}>
-      <Icon name="WifiOff" color={c.textSub} />
-      <Txt tone="sub" style={{ flex: 1 }}>{savedAt ? `${ago(savedAt, Date.now())}에 받은 정보예요` : '받아 둔 정보가 없어요'}</Txt>
-      <Button kind="secondary" label="다시" onPress={onRetry} />
+    <View style={[styles.row, { backgroundColor: c.surface }]}>
+      <Txt v="caption" tone="sub" style={{ flex: 1 }}>{savedAt ? `${ago(savedAt, Date.now())} 정보` : '받아 둔 정보 없음'}</Txt>
+      <Button small kind="ghost" label="다시 받기" onPress={onRetry} />
     </View>
   );
 }
 
-/** 불러오기 실패: 홈·지도 같은 모양. big이면 홈 상태 자리(큰 제목). */
-export function ErrorBox({ title, body, onRetry, big }: { title: string; body: string; onRetry: () => void; big?: boolean }) {
-  const { s: pal } = useTheme();
+/** 불러오기 실패: 카드 하나. */
+export function ErrorBox({ title, body, onRetry }: { title: string; body: string; onRetry: () => void; big?: boolean }) {
+  const { c, s } = useTheme();
   return (
-    <View style={{ gap: space.md }}>
-      <View accessible accessibilityRole="summary" accessibilityLabel={`${title}. ${body}`} style={{ gap: space.sm }}>
-        <Icon name="CircleHelp" color={pal.unknown.fg} size={big ? 32 : 24} />
-        <Txt v={big ? 'display' : 'heading'}>{title}</Txt>
-        <Txt v={big ? 'bodyLg' : 'body'} tone="sub">{body}</Txt>
+    <Card style={{ gap: space.md }}>
+      <View accessible accessibilityRole="summary" accessibilityLabel={`${title}. ${body}`} style={{ flexDirection: 'row', gap: space.md, alignItems: 'center' }}>
+        <IconCircle name="WifiOff" color={s.unknown.fg} bg={c.surface} />
+        <View style={{ flex: 1 }}>
+          <Txt v="heading">{title}</Txt>
+          <Txt tone="sub">{body}</Txt>
+        </View>
       </View>
-      <Button kind="secondary" icon="RefreshCw" label="다시 불러오기" onPress={onRetry} />
-    </View>
+      <Button icon="RefreshCw" label="다시 불러오기" onPress={onRetry} />
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderWidth: stroke.divider, borderRadius: radius, padding: space.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderRadius: 999, paddingLeft: space.lg },
 });

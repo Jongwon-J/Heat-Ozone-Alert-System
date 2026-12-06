@@ -1,16 +1,17 @@
 import React from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { radius, space, touch, useTheme, stroke } from '../theme';
+import { radii, space, stroke, touch, useTheme } from '../theme';
 import { Icon, IconName } from './Icon';
 import { Txt } from './Txt';
 
+/** 여럿 중 하나. 선택 = 연한 파랑 바탕 + 파랑 테두리 + 체크(색만으로 구분하지 않기). */
 export function Segmented<K extends string>({ items, value, onChange, label }: { items: { key: K; label: string; icon?: IconName }[]; value: K; onChange: (k: K) => void; label: string }) {
   const { c } = useTheme();
   const { fontScale } = useWindowDimensions();
-  const stack = fontScale > 1.3;      // 큰 글씨면 세로로 쌓아 '오토바/이' 끊김 방지
+  const stack = fontScale > 1.3;
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.wrap, { borderColor: c.lineStrong }, stack && { flexDirection: 'column' }]}>
-      {items.map((it, i) => {
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.wrap, { backgroundColor: c.surface }, stack && { flexDirection: 'column' }]}>
+      {items.map((it) => {
         const on = it.key === value;
         return (
           <Pressable
@@ -19,10 +20,10 @@ export function Segmented<K extends string>({ items, value, onChange, label }: {
             accessibilityState={{ checked: on }}
             accessibilityLabel={it.label}
             onPress={() => onChange(it.key)}
-            style={[styles.item, { backgroundColor: on ? c.accent : 'transparent' }, i > 0 && (stack ? { borderTopWidth: stroke.divider, borderTopColor: c.lineStrong } : { borderLeftWidth: stroke.divider, borderLeftColor: c.lineStrong })]}
+            style={[styles.item, on ? { backgroundColor: c.accentSoft, borderColor: c.accent } : { borderColor: 'transparent' }]}
           >
-            {it.icon ? <Icon name={it.icon} color={on ? c.onAccent : c.text} size={20} /> : null}
-            <Txt v="label" color={on ? c.onAccent : c.text}>{it.label}</Txt>
+            {on ? <Icon name="Check" color={c.accent} size={18} /> : it.icon ? <Icon name={it.icon} color={c.textSub} size={18} /> : null}
+            <Txt v="label" color={on ? c.accent : c.text}>{it.label}</Txt>
           </Pressable>
         );
       })}
@@ -31,6 +32,7 @@ export function Segmented<K extends string>({ items, value, onChange, label }: {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flexDirection: 'row', borderWidth: stroke.control, borderRadius: radius, overflow: 'hidden' },
-  item: { flex: 1, minHeight: touch, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, paddingHorizontal: space.xs },
+  wrap: { flexDirection: 'row', borderRadius: radii.control, padding: 4, gap: 4 },
+  item: { flex: 1, minHeight: touch - 4, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, paddingHorizontal: space.xs,
+    borderRadius: radii.control - 3, borderWidth: stroke.focus },
 });

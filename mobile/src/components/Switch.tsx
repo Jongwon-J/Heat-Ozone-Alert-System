@@ -2,7 +2,7 @@ import React from 'react';
 import { Platform, Switch as RNSwitch } from 'react-native';
 import { useTheme } from '../theme';
 
-/** 토큰 색을 고정한 스위치. 켜짐 = 진한 중립(accent), 꺼짐 = 회색. */
+/** 켜짐 = 파랑, 꺼짐 = 회색. */
 export function Switch({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
   const { c } = useTheme();
   return (
@@ -10,9 +10,9 @@ export function Switch({ value, onChange }: { value: boolean; onChange: (v: bool
       value={value}
       onValueChange={onChange}
       trackColor={{ true: c.accent, false: c.lineStrong }}
-      thumbColor={value ? c.bg : c.surface}
+      thumbColor={c.card}
       ios_backgroundColor={c.lineStrong}
-      {...(Platform.OS === 'web' ? ({ activeThumbColor: c.bg, activeTrackColor: c.accent } as object) : {})}
+      {...(Platform.OS === 'web' ? ({ activeThumbColor: c.card, activeTrackColor: c.accent } as object) : {})}
       accessibilityElementsHidden
       importantForAccessibility="no"
     />

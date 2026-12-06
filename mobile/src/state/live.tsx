@@ -32,14 +32,12 @@ type LiveCtx = {
   notifPerm: Perm;
   refreshNotifPerm: () => Promise<void>;
   remotePush: boolean;       // 원격 푸시 토큰을 받았는지(앱이 꺼져 있어도 알림 가능)
-  homeAlert: boolean;        // 홈이 경보 화면인지(탭바도 어둡게)
-  setHomeAlert: (v: boolean) => void;
 };
 
 const Ctx = createContext<LiveCtx>({
   meta: null, online: true, tick: 0, banner: null, dismissBanner: () => {},
   startDemo: async () => {}, stopDemo: async () => {}, refreshMeta: async () => {}, reRegister: () => {},
-  notifPerm: 'undetermined', refreshNotifPerm: async () => {}, remotePush: false, homeAlert: false, setHomeAlert: () => {},
+  notifPerm: 'undetermined', refreshNotifPerm: async () => {}, remotePush: false,
 });
 
 const SEEN_KEY = 'seen.v1';
@@ -62,7 +60,6 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   const [regTick, setRegTick] = useState(0);
   const [notifPerm, setNotifPerm] = useState<Perm>('undetermined');
   const [remotePush, setRemotePush] = useState(false);
-  const [homeAlert, setHomeAlert] = useState(false);
   const seen = useRef<string[] | null>(null);
   const token = useRef<string | null>(null);
   const registeredSig = useRef<string | null>(null);
@@ -195,8 +192,8 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo(
     () => ({ meta, online, tick, banner, dismissBanner: () => setBanner(null), startDemo, stopDemo, refreshMeta,
-      reRegister: () => setRegTick((t) => t + 1), notifPerm, refreshNotifPerm, remotePush, homeAlert, setHomeAlert }),
-    [meta, online, tick, banner, startDemo, stopDemo, refreshMeta, notifPerm, refreshNotifPerm, remotePush, homeAlert],
+      reRegister: () => setRegTick((t) => t + 1), notifPerm, refreshNotifPerm, remotePush }),
+    [meta, online, tick, banner, startDemo, stopDemo, refreshMeta, notifPerm, refreshNotifPerm, remotePush],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

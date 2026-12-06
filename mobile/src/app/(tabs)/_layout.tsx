@@ -1,10 +1,9 @@
-import { Redirect, Tabs, usePathname } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import React from 'react';
-import { Text, View } from 'react-native';
+import { Text } from 'react-native';
 import { Icon, IconName } from '../../components/Icon';
-import { useLive } from '../../state/live';
 import { useSettings } from '../../state/settings';
-import { iconSize, neutral, space, type as T, useTheme } from '../../theme';
+import { familyFor, space, type as T, useTheme } from '../../theme';
 
 const TAB: { name: string; title: string; icon: IconName }[] = [
   { name: 'index', title: '홈', icon: 'House' },
@@ -13,24 +12,20 @@ const TAB: { name: string; title: string; icon: IconName }[] = [
   { name: 'settings', title: '설정', icon: 'Settings' },
 ];
 
-/** 하단 탭 4개, 위치 고정. 홈이 경보 화면이면 탭바도 같은 어두운 팔레트. */
+/** 하단 탭 4개: 흰 바탕, 얇은 선 아이콘, 선택한 탭만 파랑(글자도 굵게). */
 export default function TabsLayout() {
   const { ready, s } = useSettings();
-  const { homeAlert } = useLive();
-  const path = usePathname();
-  const theme = useTheme();
-  const c = homeAlert && path === '/' ? neutral.alert : theme.c;
+  const { c, fonts } = useTheme();
   if (!ready) return null;
   if (!s.onboarded) return <Redirect href="/onboarding" />;
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: c.text,
+        tabBarActiveTintColor: c.accent,
         tabBarInactiveTintColor: c.textSub,
-        tabBarStyle: { backgroundColor: c.bg, borderTopColor: c.line, minHeight: 72, height: undefined, paddingTop: 0, paddingBottom: space.sm },
-        tabBarItemStyle: { minHeight: 64, paddingTop: space.sm },
-        tabBarIconStyle: { height: iconSize.md },
+        tabBarStyle: { backgroundColor: c.card, borderTopColor: c.line, minHeight: 68, height: undefined, paddingTop: space.xs, paddingBottom: space.sm },
+        tabBarItemStyle: { minHeight: 56, paddingTop: space.xs },
       }}
     >
       {TAB.map((t) => (
@@ -40,16 +35,14 @@ export default function TabsLayout() {
           options={{
             title: t.title,
             tabBarAccessibilityLabel: t.title,
-            // 선택한 탭은 색 말고도 위쪽 막대 + 굵은 글자로 구분. 막대는 절대 위치라 아이콘·글자 자리를 밀지 않는다.
-            tabBarIcon: ({ color, focused }) => (
-              <View style={{ alignItems: 'center' }}>
-                <View style={{ position: 'absolute', top: -space.sm, width: 32, height: 3, borderRadius: 2, backgroundColor: focused ? c.text : 'transparent' }} />
-                <Icon name={t.icon} color={String(color)} />
-              </View>
-            ),
-            tabBarLabel: ({ color, focused }) => (
-              <Text maxFontSizeMultiplier={1.3} style={{ color: String(color), fontSize: T.label.fontSize, lineHeight: T.label.lineHeight, marginTop: space.xs, fontWeight: focused ? T.label.fontWeight : '500' }}>{t.title}</Text>
-            ),
+            tabBarIcon: ({ color, focused }) => <Icon name={t.icon} color={String(color)} strokeWidth={focused ? 2 : 1.6} />,
+            tabBarLabel: ({ color, focused }) => {
+              const w = focused ? '700' : '500';
+              return (
+                <Text maxFontSizeMultiplier={1.3} style={{ color: String(color), fontSize: T.caption.fontSize, lineHeight: T.caption.lineHeight, marginTop: 2,
+                  fontWeight: w, ...(fonts ? { fontFamily: familyFor(w) } : null) }}>{t.title}</Text>
+              );
+            },
           }}
         />
       ))}

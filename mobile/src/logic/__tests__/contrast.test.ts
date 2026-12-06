@@ -9,28 +9,29 @@ export const ratio = (a: string, b: string) => {
   const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
   return (x + 0.05) / (y + 0.05);
 };
+const AA = 4.5;
 
 describe('WCAG AA 대비(4.5:1)', () => {
-  for (const mode of ['light', 'dark'] as const) {
-    const n = neutral[mode];
-    it(`${mode}: 본문·보조 글자`, () => {
-      expect(ratio(n.text, n.bg)).toBeGreaterThanOrEqual(4.5);
-      expect(ratio(n.textSub, n.bg)).toBeGreaterThanOrEqual(4.5);
-      expect(ratio(n.textSub, n.surface)).toBeGreaterThanOrEqual(4.5);
-      expect(ratio(n.onAccent, n.accent)).toBeGreaterThanOrEqual(4.5);
-    });
-    it(`${mode}: 상태색 글자·띠`, () => {
-      for (const k of ['safe', 'heat', 'blind', 'compound', 'unknown'] as const) {
-        const s = status[mode][k];
-        expect(ratio(s.fg, n.bg)).toBeGreaterThanOrEqual(4.5);
-        expect(ratio(s.onSolid, s.solid)).toBeGreaterThanOrEqual(4.5);
-      }
-    });
-  }
-  it('경보 화면', () => {
-    const a = neutral.alert;
-    expect(ratio(a.text, a.bg)).toBeGreaterThanOrEqual(4.5);
-    expect(ratio(a.textSub, a.bg)).toBeGreaterThanOrEqual(4.5);
-    for (const k of ['blind', 'compound'] as const) expect(ratio(status.dark[k].fg, a.bg)).toBeGreaterThanOrEqual(4.5);
+  const n = neutral;
+  it('본문·보조 글자: 바탕·카드·옅은 칸', () => {
+    for (const bg of [n.bg, n.card, n.surface]) {
+      expect(ratio(n.text, bg)).toBeGreaterThanOrEqual(AA);
+      expect(ratio(n.textSub, bg)).toBeGreaterThanOrEqual(AA);
+    }
+  });
+  it('강조색(파랑): 흰 글자, 선택 바탕 위 글자', () => {
+    expect(ratio(n.onAccent, n.accent)).toBeGreaterThanOrEqual(AA);
+    expect(ratio(n.accent, n.accentSoft)).toBeGreaterThanOrEqual(AA);
+    expect(ratio(n.accent, n.card)).toBeGreaterThanOrEqual(AA);
+  });
+  it('상태색: 카드 위 글자, 위험색 카드 위 흰 글자·보조 글자', () => {
+    for (const k of ['safe', 'heat', 'blind', 'compound', 'unknown'] as const) {
+      const s = status[k];
+      expect(ratio(s.fg, n.card)).toBeGreaterThanOrEqual(AA);
+      expect(ratio(s.fg, n.bg)).toBeGreaterThanOrEqual(AA);
+      expect(ratio(s.onSolid, s.solid)).toBeGreaterThanOrEqual(AA);
+      expect(ratio(s.onSolidSub, s.solid)).toBeGreaterThanOrEqual(AA);
+      expect(ratio(s.fg, s.soft)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });
