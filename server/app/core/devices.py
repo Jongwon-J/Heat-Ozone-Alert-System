@@ -3,8 +3,8 @@
 - 디스크(server/state/devices.json)에는 푸시 토큰·구·알림 설정·이동 수단·보낸 이벤트 id·날짜별 발령 수만 둔다.
   위치(칸 번호 포함)는 쓰지 않는다.
 - 위치 공유를 켠 기기의 칸 번호는 메모리에만, CELL_TTL_S 뒤 자동 삭제(결정대기 10번).
-- 하루 발령 2회는 '기기 기준'으로도 센다(구를 바꿔도 넘지 않게, 1차 리뷰 A9).
-- 발송에 성공했을 때만 '보냄'으로 기록한다(실패하면 다음 주기에 다시 시도, 1차 리뷰 A2).
+- 하루 발령 2회는 '기기 기준'으로도 센다.
+- 발송에 성공했을 때만 '보냄'으로 기록한다.
 """
 from __future__ import annotations
 
@@ -78,9 +78,7 @@ class DeviceStore:
                 return
             d["sent"] = (d["sent"] + [ev["id"]])[-200:]
             if ev["kind"] == "issue":
-                iss = {k: v for k, v in d.get("issues", {}).items() if k >= today}   # 지난 날짜는 정리
-                iss[today] = iss.get(today, 0) + 1
-                d["issues"] = iss
+                d["issues"] = {today: d.get("issues", {}).get(today, 0) + 1}   # 오늘(또는 이번 데모 재생) 것만 남김
             self._save()
 
     def drop_token(self, device_id: str) -> None:

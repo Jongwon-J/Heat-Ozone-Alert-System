@@ -17,7 +17,7 @@ from pyproj import Transformer
 TO_5186 = Transformer.from_crs(4326, 5186, always_xy=True)
 NEIGHBOR_MAX = 3            # 이웃 칸 탐색 반경(칸) = 300m  (결정대기 18번)
 DRIVE_SNAP_MAX = 300.0      # 차도 연결 거리 허용치(m): 칸에서 차도까지 걸어 나가는 거리
-KIND_LABEL = {"heat_shelter": "무더위쉼터", "mobile_worker": "이동노동자 쉼터"}
+KIND_LABEL = {"heat_shelter": "무더위 쉼터", "mobile_worker": "이동노동자 쉼터"}
 PENDING_KINDS = {"convenience": "편의점 동행쉼터", "moto_service": "이륜차 정비센터"}
 
 

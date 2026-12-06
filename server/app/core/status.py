@@ -15,8 +15,8 @@ EPS = 1e-9   # 0.091이 0.09099999…로 저장되는 경우 흡수(src/gate2_co
 STATE_LABEL = {
     "safe": "안전",
     "heat": "폭염 특보",
-    "blind": "특보 없는 오존 위험",
-    "compound": "폭염 특보 + 오존 위험",
+    "blind": "오존 나쁨",
+    "compound": "폭염 특보 · 오존 나쁨",
     "unknown": "자료 없음",
 }
 

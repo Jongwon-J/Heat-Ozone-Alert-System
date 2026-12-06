@@ -37,7 +37,7 @@ class PrivacyFilter(logging.Filter):
 
 
 logging.basicConfig(level=logging.INFO)
-# 로거에 붙인 필터는 하위 로거 기록에 적용되지 않으므로 '핸들러'에 붙인다(1차 리뷰 A15)
+# 로거에 붙인 필터는 하위 로거 기록에 적용되지 않으므로 '핸들러'에 붙인다
 for name in ("", "uvicorn", "uvicorn.access", "uvicorn.error"):
     for h in logging.getLogger(name).handlers:
         h.addFilter(PrivacyFilter())
@@ -166,7 +166,7 @@ def register(req: DeviceReq):
 
 
 def _demo_guard(key: Optional[str]) -> None:
-    """데모 제어: 실서비스에서는 막고, APP_DEMO_KEY가 있으면 같은 값을 X-Demo-Key 헤더로 받아야 한다(1차 리뷰 A13)."""
+    """데모 제어: 실서비스에서는 막고, APP_DEMO_KEY가 있으면 같은 값을 X-Demo-Key 헤더로 받아야 한다."""
     if not settings.is_demo:
         raise HTTPException(409, "실서비스 모드에서는 데모를 쓸 수 없어요(APP_DATA_MODE=demo로 실행)")
     if DEMO_KEY and key != DEMO_KEY:

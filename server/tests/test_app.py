@@ -287,3 +287,23 @@ def test_events_device_cap(client):
     assert len(svc.filter_for_device("devevcap01", items)) == 2
     assert len(svc.filter_for_device("devevcap01", items)) == 2     # 같은 요청을 다시 해도 같은 2건
     assert len(svc.filter_for_device("unknowndev", items)) == 3
+
+
+# ---------- 3차 리뷰 반영 ----------
+@needs_data
+def test_demo_cap_resets_per_session(client):
+    """리허설로 같은 날짜를 여러 번 재생해도 매번 발령 2건까지 받을 수 있다."""
+    from app.main import svc
+    svc.devices.upsert("devrehears1", None, "강서구", True, True, None)
+    for _ in range(2):
+        client.post("/v1/demo/seek", json={"time": "10:00", "date": "2024-06-14"})
+        client.post("/v1/demo/start", json={"date": "2024-06-14"})
+        items = [{"id": f"{svc.session}:{g}:2024-06-14:13:issue", "kind": "issue"} for g in ("강서구", "마포구", "종로구")]
+        assert len(svc.filter_for_device("devrehears1", items)) == 2
+    client.post("/v1/demo/stop")
+
+
+def test_forecast_text_source_tail():
+    from app.core.messages import forecast_text
+    assert forecast_text({"message": "m", "approximate": True})[1].endswith("과거 자료로 재현")
+    assert forecast_text({"message": "m", "approximate": False})[1].endswith("에어코리아·기상청 예보")
