@@ -1,0 +1,9 @@
+{
+  "shap_refit_max_abs_diff_vs_verdict_pred": 0.0,
+  "shap_additivity_max_err": 2.7755575615628914e-16,
+  "july_fa_share_top5_%": 68.45878136200717,
+  "pred_A_minus_ref_mean_ppm": 0.0007708878862225485,
+  "train_event_rate_2018_2023_%": 4.567975356162924,
+  "train_event_rate_2018_2024_%": 5.66791089704997,
+  "note": "사후 분석(판정과 무관) — 판정(모델 A 불통과)·θ·모델·하이퍼파라미터 변경 없음"
+}
