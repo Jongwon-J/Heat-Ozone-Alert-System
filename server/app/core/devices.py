@@ -1,7 +1,10 @@
 """기기 등록·발송 기록·Expo 원격 푸시.
 
-- 디스크(server/state/devices.json)에는 푸시 토큰·구·알림 설정·보낸 이벤트 id만 둔다. 위치(칸 번호 포함)는 쓰지 않는다.
+- 디스크(server/state/devices.json)에는 푸시 토큰·구·알림 설정·이동 수단·보낸 이벤트 id·날짜별 발령 수만 둔다.
+  위치(칸 번호 포함)는 쓰지 않는다.
 - 위치 공유를 켠 기기의 칸 번호는 메모리에만, CELL_TTL_S 뒤 자동 삭제(결정대기 10번).
+- 하루 발령 2회는 '기기 기준'으로도 센다(구를 바꿔도 넘지 않게, 1차 리뷰 A9).
+- 발송에 성공했을 때만 '보냄'으로 기록한다(실패하면 다음 주기에 다시 시도, 1차 리뷰 A2).
 """
 from __future__ import annotations
 
@@ -10,7 +13,7 @@ import logging
 import threading
 import time
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 import httpx
 
@@ -38,10 +41,11 @@ class DeviceStore:
         tmp.replace(self.path)
 
     def upsert(self, device_id: str, token: Optional[str], gu: str, alerts: bool, forecast: bool,
-               cell: Optional[str]) -> None:
+               cell: Optional[str], mode: str = "walk") -> None:
         with self.lock:
-            d = self.devices.setdefault(device_id, {"sent": []})
-            d.update({"token": token, "gu": gu, "alerts": alerts, "forecast": forecast})
+            d = self.devices.setdefault(device_id, {"sent": [], "issues": {}})
+            d.setdefault("issues", {})
+            d.update({"token": token, "gu": gu, "alerts": alerts, "forecast": forecast, "mode": mode})
             if cell:
                 self.cells[device_id] = (cell, time.time())
             else:
@@ -55,25 +59,54 @@ class DeviceStore:
         self.cells.pop(device_id, None)
         return None
 
-    def mark_sent(self, device_id: str, event_id: str) -> bool:
-        """처음 보내는 이벤트면 True. 기록은 최근 200개만 남긴다."""
+    def should_send(self, device_id: str, ev: dict, today: str, cap: int) -> bool:
+        d = self.devices.get(device_id)
+        if d is None or ev["id"] in d["sent"]:
+            return False
+        if ev["kind"] == "issue":
+            return d.get("issues", {}).get(today, 0) < cap
+        if ev["kind"] in ("release", "close"):
+            # 이 기기가 실제로 받은 발령에 대한 해제만 보낸다
+            prefix = ev["id"].rsplit(":", 2)[0]          # 세션:구:날짜
+            return any(s.startswith(prefix) and s.endswith(":issue") for s in d["sent"])
+        return True
+
+    def mark_sent(self, device_id: str, ev: dict, today: str) -> None:
         with self.lock:
             d = self.devices.get(device_id)
-            if d is None or event_id in d["sent"]:
-                return False
-            d["sent"] = (d["sent"] + [event_id])[-200:]
+            if d is None:
+                return
+            d["sent"] = (d["sent"] + [ev["id"]])[-200:]
+            if ev["kind"] == "issue":
+                iss = {k: v for k, v in d.get("issues", {}).items() if k >= today}   # 지난 날짜는 정리
+                iss[today] = iss.get(today, 0) + 1
+                d["issues"] = iss
             self._save()
-            return True
+
+    def drop_token(self, device_id: str) -> None:
+        with self.lock:
+            if device_id in self.devices:
+                self.devices[device_id]["token"] = None
+                self._save()
 
 
-def send_expo(token: str, title: str, body: str, data: dict) -> bool:
+def send_expo(token: str, title: str, body: str, data: dict) -> Literal["ok", "retry", "unregistered", "skip"]:
+    """Expo 푸시 전송. 응답 본문의 data.status까지 확인한다."""
     if not token or not token.startswith(("ExponentPushToken[", "ExpoPushToken[")):
-        return False
+        return "skip"
     try:
         r = httpx.post(EXPO_PUSH_URL, json={"to": token, "title": title, "body": body, "data": data,
                                             "sound": "default", "priority": "high", "channelId": "alerts"},
                        timeout=8.0)
-        return r.status_code == 200
+        if r.status_code != 200:
+            return "retry"
+        t = r.json().get("data", {})
+        t = t[0] if isinstance(t, list) and t else t
+        if t.get("status") == "ok":
+            return "ok"
+        if (t.get("details") or {}).get("error") == "DeviceNotRegistered":
+            return "unregistered"
+        return "retry"
     except Exception as e:
         log.warning("Expo 푸시 실패: %s", type(e).__name__)
-        return False
+        return "retry"

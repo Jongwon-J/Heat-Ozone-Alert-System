@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import re
 from contextlib import asynccontextmanager
 from typing import Literal, Optional
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -35,13 +36,18 @@ class PrivacyFilter(logging.Filter):
         return True
 
 
-for name in ("uvicorn", "uvicorn.access", "uvicorn.error", "app", ""):
+logging.basicConfig(level=logging.INFO)
+# 로거에 붙인 필터는 하위 로거 기록에 적용되지 않으므로 '핸들러'에 붙인다(1차 리뷰 A15)
+for name in ("", "uvicorn", "uvicorn.access", "uvicorn.error"):
+    for h in logging.getLogger(name).handlers:
+        h.addFilter(PrivacyFilter())
     logging.getLogger(name).addFilter(PrivacyFilter())
 logging.getLogger("uvicorn.access").disabled = True
 # httpx는 요청 URL(서비스 키 포함)을 INFO로 남기므로 경고 이상만
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
-logging.basicConfig(level=logging.INFO)
+
+DEMO_KEY = os.environ.get("APP_DEMO_KEY", "")
 
 svc = Service(settings)
 
@@ -103,18 +109,25 @@ class NearestReq(BaseModel):
 
 @app.post("/v1/shelters/nearest")
 def nearest(req: NearestReq):
-    return svc.shelters.nearest(req.lat, req.lon, req.mode, req.indoor_only, req.kinds)
+    return svc.shelters.nearest(req.lat, req.lon, req.mode, req.indoor_only, req.kinds, now=svc.now())
 
 
 @app.get("/v1/shelters/by-gu")
 def by_gu(gu: str):
     _check_gu(gu)
-    return {"gu": gu, "items": svc.shelters.by_gu(gu), "note": "위치를 켜면 가까운 순으로 보여 드려요"}
+    return {"gu": gu, "items": svc.shelters.by_gu(gu, now=svc.now()), "note": "위치를 켜면 가까운 순으로 보여 드려요"}
+
+
+@app.get("/v1/shelters/all")
+def all_shelters():
+    """앱이 오프라인용으로 저장해 두는 쉼터 전체(1,045곳, 위치 없음·공개 시설 정보만)."""
+    return {"items": [svc.shelters._public(s) for s in svc.shelters.shelters]}
 
 
 class EventsReq(BaseModel):
     gu: str
     device_id: Optional[str] = None
+    mode: Literal["walk", "moto", "car"] = "walk"
     lat: Optional[float] = Field(None, ge=33, le=39)
     lon: Optional[float] = Field(None, ge=124, le=132)
 
@@ -125,8 +138,8 @@ def events(req: EventsReq):
     near = None
     if req.lat is not None and req.lon is not None:
         cell = svc.shelters.cell_id(req.lat, req.lon)
-        near = svc.nearest_by_cell(cell) if cell else None
-    return {"session": svc.session, "now": svc.now().isoformat(), "items": svc.events(req.gu, req.device_id, near)}
+        near = svc.shelters.first_indoor(int(cell[1:]), req.mode, svc.now()) if cell else None
+    return {"session": svc.session, "now": svc.now().isoformat(), "items": svc.events(req.gu, near)}
 
 
 class DeviceReq(BaseModel):
@@ -135,6 +148,7 @@ class DeviceReq(BaseModel):
     gu: str
     alerts: bool = True
     forecast: bool = True
+    mode: Literal["walk", "moto", "car"] = "walk"
     share_location: bool = False
     lat: Optional[float] = Field(None, ge=33, le=39)
     lon: Optional[float] = Field(None, ge=124, le=132)
@@ -144,37 +158,56 @@ class DeviceReq(BaseModel):
 def register(req: DeviceReq):
     _check_gu(req.gu)
     cell = svc.shelters.cell_id(req.lat, req.lon) if (req.share_location and req.lat is not None and req.lon is not None) else None
-    svc.devices.upsert(req.device_id, req.push_token, req.gu, req.alerts, req.forecast, cell)
+    svc.devices.upsert(req.device_id, req.push_token, req.gu, req.alerts, req.forecast, cell, req.mode)
     return {"ok": True, "location_cell_kept": bool(cell)}
+
+
+def _demo_guard(key: Optional[str]) -> None:
+    """데모 제어: 실서비스에서는 막고, APP_DEMO_KEY가 있으면 같은 값을 X-Demo-Key 헤더로 받아야 한다(1차 리뷰 A13)."""
+    if not settings.is_demo:
+        raise HTTPException(409, "실서비스 모드에서는 데모를 쓸 수 없어요(APP_DATA_MODE=demo로 실행)")
+    if DEMO_KEY and key != DEMO_KEY:
+        raise HTTPException(403, "데모 제어 키가 맞지 않아요")
 
 
 class DemoReq(BaseModel):
     seconds_per_hour: Optional[float] = Field(None, ge=5, le=120)
+    date: Optional[str] = None
 
 
 @app.post("/v1/demo/start")
-def demo_start(req: DemoReq = DemoReq()):
-    if not settings.is_demo:
-        raise HTTPException(409, "실서비스 모드에서는 데모를 켤 수 없어요(APP_DATA_MODE=demo로 실행)")
+def demo_start(req: DemoReq = DemoReq(), x_demo_key: Optional[str] = Header(None)):
+    _demo_guard(x_demo_key)
+    if req.date:
+        try:
+            svc.use_demo_date(req.date)
+        except ValueError:
+            raise HTTPException(400, f"데모 날짜가 아니에요: {req.date}")
     svc.clock.start_play(req.seconds_per_hour)
     return svc.meta()
 
 
 class SeekReq(BaseModel):
-    time: str = Field(pattern=r"^(0[9]|1[0-8]):[0-5][0-9]$")
+    time: str = Field(pattern=r"^(09|1[0-9]):[0-5][0-9]$")
+    date: Optional[str] = None
 
 
 @app.post("/v1/demo/seek")
-def demo_seek(req: SeekReq):
-    if not settings.is_demo:
-        raise HTTPException(409, "실서비스 모드에서는 쓸 수 없어요")
+def demo_seek(req: SeekReq, x_demo_key: Optional[str] = Header(None)):
+    _demo_guard(x_demo_key)
+    if req.date:
+        try:
+            svc.use_demo_date(req.date)
+        except ValueError:
+            raise HTTPException(400, f"데모 날짜가 아니에요: {req.date}")
     svc.clock.seek(req.time)
     return svc.meta()
 
 
 @app.post("/v1/demo/stop")
-def demo_stop():
+def demo_stop(x_demo_key: Optional[str] = Header(None)):
     if settings.is_demo:
+        _demo_guard(x_demo_key)
         svc.clock.stop()
     return svc.meta()
 

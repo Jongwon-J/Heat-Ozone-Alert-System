@@ -1,8 +1,18 @@
 {
-  "_설명": "데모(과거 자료 재생) 설정. 날짜 선택 근거는 docs/app/결정대기.md 13번",
+  "_설명": "데모(과거 자료 재생) 설정. 날짜 선택 근거는 docs/app/결정대기.md 13번(2024-06-14 사각지대), 21번(2024-09-10 복합 위험)",
   "date": "2024-06-14",
   "start_time": "09:30",
-  "end_time": "18:30",
+  "end_time": "19:30",
   "real_seconds_per_hour": 20,
-  "prev_evening_hold_seconds": 6
+  "prev_evening_hold_seconds": 6,
+  "dates": [
+    {
+      "date": "2024-06-14",
+      "title": "특보 없는 오존 위험(사각지대)"
+    },
+    {
+      "date": "2024-09-10",
+      "title": "폭염 특보 + 오존(복합 위험)"
+    }
+  ]
 }

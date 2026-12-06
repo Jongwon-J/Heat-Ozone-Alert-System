@@ -16,7 +16,7 @@ from .status import ozone_high
 @dataclass
 class AlertEvent:
     id: str
-    kind: str            # issue | release
+    kind: str            # issue | release | close(측정 마감: 해제 확인 못 함)
     gu: str
     date: str
     label: int           # 측정 라벨(시)
@@ -29,7 +29,9 @@ class AlertEvent:
 
 
 def scan(gu: str, date: dt.date, labels: dict[int, Optional[float]], warning: bool, rules: dict,
-         session: str = "live") -> list[AlertEvent]:
+         session: str = "live", now_label: Optional[int] = None) -> list[AlertEvent]:
+    """now_label: 지금 공개된 마지막 라벨(시). release_until_label을 지났는데 발령 중이면 '마감' 이벤트를 만든다
+    (결측이 이어져 해제를 확인하지 못한 경우에도 발령이 조용히 남지 않게)."""
     th = rules["ozone_ppm"]
     w0, w1 = rules["work_hours"]
     until = rules["release_until_label"]
@@ -54,6 +56,8 @@ def scan(gu: str, date: dt.date, labels: dict[int, Optional[float]], warning: bo
         elif active and not hi:
             active = False
             out.append(AlertEvent(f"{session}:{gu}:{date}:{h}:release", "release", gu, str(date), h, state, v, n))
+    if active and now_label is not None and now_label > until:
+        out.append(AlertEvent(f"{session}:{gu}:{date}:{until}:close", "close", gu, str(date), until, "unknown", None, n))
     return out
 
 

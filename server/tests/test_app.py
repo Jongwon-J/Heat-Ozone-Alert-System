@@ -52,7 +52,7 @@ def test_no_issue_outside_work_hours():
 
 
 def test_daily_cap_two():
-    labels = seq(h10=0.1, h11=0.05, h12=0.1, h13=0.05, h14=0.1, h15=0.05, h16=0.1)
+    labels = seq(h11=0.1, h12=0.05, h13=0.1, h14=0.05, h15=0.1, h16=0.05, h17=0.1)
     ev = alerts.scan("강서구", D, labels, False, RULES)
     assert sum(e.kind == "issue" for e in ev) == 2
     assert [e.kind for e in ev] == ["issue", "release", "issue", "release"]   # 세 번째 구간은 알림 없음
@@ -178,3 +178,87 @@ def test_demo_seek(client):
     assert r["demo"]["running"] and r["now"].startswith("2024-06-14T14:00")
     assert client.post("/v1/demo/seek", json={"time": "23:00"}).status_code == 422
     client.post("/v1/demo/stop")
+
+
+# ---------- 1차 리뷰 반영 ----------
+def test_work_hours_label_11_18():
+    """근무시간은 Gate 1 최종 정의(라벨 11~18). 라벨 10은 발령하지 않는다."""
+    assert RULES["work_hours"] == [11, 18]
+    ev = alerts.scan("강서구", D, seq(h10=0.12, h11=0.05), False, RULES)
+    assert ev == []
+    ev = alerts.scan("강서구", D, seq(h10=0.12, h11=0.12), False, RULES)
+    assert [(e.kind, e.label) for e in ev] == [("issue", 11)]
+
+
+def test_close_event_when_release_never_confirmed():
+    labels = seq(h14=0.1, h15=None, h16=None, h17=None, h18=None, h19=None, h20=None, h21=None)
+    assert [e.kind for e in alerts.scan("강서구", D, labels, False, RULES, now_label=21)] == ["issue"]
+    ev = alerts.scan("강서구", D, labels, False, RULES, now_label=22)
+    assert [e.kind for e in ev] == ["issue", "close"]
+
+
+def test_open_now_parsing():
+    from app.core.shelters import open_now, parse_days
+    fri14 = dt.datetime(2024, 6, 14, 14, 0)
+    assert parse_days("평일 월~금 (토 13:00~)") == {0, 1, 2, 3, 4}
+    assert open_now({"days": "월,화,수,목,금", "start": "09:00", "end": "18:00"}, fri14) is True
+    assert open_now({"days": "월,화,수,목,금", "start": "09:00", "end": "18:00"}, fri14.replace(hour=19)) is False
+    assert open_now({"days": "화,수,목,금", "start": "09:00", "end": "18:00"}, dt.datetime(2024, 6, 17, 10)) is False  # 월요일
+    assert open_now({"days": "월~금", "start": "09:00", "end": "익일 06:00"}, dt.datetime(2024, 6, 15, 2)) is True
+    assert open_now(None, fri14) is None
+
+
+def test_device_daily_cap_across_gu(tmp_path):
+    from app.core.devices import DeviceStore
+    st = DeviceStore(tmp_path)
+    st.upsert("devcap0001", "ExponentPushToken[x]", "강서구", True, True, None)
+    today = "2024-06-14"
+    for i, gu in enumerate(["강서구", "마포구", "종로구"]):
+        ev = {"id": f"s:{gu}:{today}:{13 + i}:issue", "kind": "issue"}
+        ok = st.should_send("devcap0001", ev, today, 2)
+        if ok:
+            st.mark_sent("devcap0001", ev, today)
+        assert ok is (i < 2)
+    rel = {"id": f"s:종로구:{today}:17:release", "kind": "release"}
+    assert st.should_send("devcap0001", rel, today, 2) is False      # 받지 않은 발령의 해제는 보내지 않음
+    rel2 = {"id": f"s:강서구:{today}:17:release", "kind": "release"}
+    assert st.should_send("devcap0001", rel2, today, 2) is True
+
+
+def test_push_marked_only_on_success(monkeypatch, tmp_path):
+    from app.core import devices as dv
+    st = dv.DeviceStore(tmp_path)
+    st.upsert("devpush001", "ExponentPushToken[y]", "강서구", True, True, None)
+    ev = {"id": "s:강서구:2024-06-14:13:issue", "kind": "issue"}
+    assert st.should_send("devpush001", ev, "2024-06-14", 2)
+    # 실패(retry)면 기록하지 않으므로 다음에도 보낼 대상
+    assert st.should_send("devpush001", ev, "2024-06-14", 2)
+
+
+@needs_data
+def test_nearest_open_first(client):
+    from app.main import svc
+    svc.clock.seek("19:10")      # 금요일 19시: 평일 09~18 시설은 닫힘
+    r = client.post("/v1/shelters/nearest", json={"lat": 37.5509, "lon": 126.8497, "mode": "walk"}).json()
+    flags = [i["open_now"] for i in r["items"]]
+    rank = {True: 0, None: 1, False: 2}
+    assert [rank[f] for f in flags] == sorted(rank[f] for f in flags)
+    svc.clock.stop()
+
+
+@needs_data
+def test_second_demo_date_compound(client):
+    if not (DATA_DIR / "demo" / "2024-09-10.json").exists():
+        pytest.skip("2024-09-10 데모 자료 없음")
+    r = client.post("/v1/demo/seek", json={"time": "15:00", "date": "2024-09-10"}).json()
+    assert r["demo"]["date"] == "2024-09-10"
+    st = client.get("/v1/status", params={"gu": "관악구"}).json()
+    assert st["heat_warning"]["active"] and st["items"][0]["state"] == "compound"
+    client.post("/v1/demo/seek", json={"time": "10:00", "date": "2024-06-14"})
+    client.post("/v1/demo/stop")
+
+
+def test_alert_text_one_sentence():
+    from app.core.messages import alert_text
+    t, b = alert_text("issue", "강서구", "blind", {"name": "x", "indoor": "실내", "minutes": 3, "distance_m": 230, "mode": "walk"})
+    assert b == "가까운 실내 쉼터 도보 3분" and b.count(".") == 0

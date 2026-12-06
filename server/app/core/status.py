@@ -11,11 +11,12 @@ from apparent_temperature import apparent_temperature  # noqa: E402  (src/ 원�
 
 EPS = 1e-9   # 0.091이 0.09099999…로 저장되는 경우 흡수(src/gate2_common.EPS와 같은 이유)
 
+# 화면 표시 이름. 연구 용어 '사각지대'·'복합 위험' 대신 뜻이 보이는 말(결정대기 22번). 코드 값(state)은 그대로.
 STATE_LABEL = {
     "safe": "안전",
-    "heat": "폭염 경보",
-    "blind": "사각지대",
-    "compound": "복합 위험",
+    "heat": "폭염 특보",
+    "blind": "특보 없는 오존 위험",
+    "compound": "폭염 특보 + 오존 위험",
     "unknown": "자료 없음",
 }
 

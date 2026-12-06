@@ -21,6 +21,59 @@ KIND_LABEL = {"heat_shelter": "무더위쉼터", "mobile_worker": "이동노동�
 PENDING_KINDS = {"convenience": "편의점 동행쉼터", "moto_service": "이륜차 정비센터"}
 
 
+DAYS = "월화수목금토일"
+
+
+def _minutes(t: Optional[str]) -> Optional[int]:
+    if not t:
+        return None
+    m = re.search(r"(익일\s*)?(\d{1,2}):(\d{2})", t)
+    if not m:
+        return None
+    v = int(m.group(2)) * 60 + int(m.group(3))
+    return v + 1440 if m.group(1) else v
+
+
+def parse_days(text: Optional[str]) -> set[int]:
+    """'월,화,수,목,금' · '월~금' · '평일 월~금 (토 13:00~)' → 요일 번호(월=0). 괄호 안(다른 시간대 요일)은 뺀다."""
+    if not text:
+        return set()
+    t = re.sub(r"\(.*?\)", "", text)
+    t = re.sub(r"평일|매일|공휴일|휴일|주말|요일", " ", t)   # '평일'의 '일'을 일요일로 읽지 않게
+    out: set[int] = set()
+    for a, b in re.findall(r"([월화수목금토일])\s*~\s*([월화수목금토일])", t):
+        i, j = DAYS.index(a), DAYS.index(b)
+        out |= set(range(i, j + 1)) if i <= j else set(range(i, 7)) | set(range(0, j + 1))
+    t = re.sub(r"[월화수목금토일]\s*~\s*[월화수목금토일]", "", t)
+    out |= {DAYS.index(c) for c in t if c in DAYS}
+    if not out and "평일" in text:
+        out = set(range(5))
+    if "매일" in text or "연중무휴" in text:
+        out = set(range(7))
+    return out
+
+
+def open_now(hours: Optional[dict], now) -> Optional[bool]:
+    """운영시간 자료로 지금 열었는지. 자료가 없거나 해석이 안 되면 None(공휴일은 반영 못 함)."""
+    if not hours:
+        return None
+    days = parse_days(hours.get("days"))
+    if days and "24시간" in str(hours.get("start")):
+        return now.weekday() in days
+    a, b = _minutes(hours.get("start")), _minutes(hours.get("end"))
+    if not days or a is None or b is None:
+        return None
+    if b <= a:            # '22:00~06:00' 같은 표기
+        b += 1440
+    t = now.hour * 60 + now.minute
+    wd = now.weekday()
+    if wd in days and a <= t < b:
+        return True
+    if (wd - 1) % 7 in days and b > 1440 and t < b - 1440:   # 전날 밤부터 이어지는 운영
+        return True
+    return False
+
+
 @dataclass
 class Table:
     ix: dict
@@ -100,7 +153,7 @@ class ShelterIndex:
         return not kinds or s["kind"] in kinds
 
     def nearest(self, lat: float, lon: float, mode: str, indoor_only: bool = False,
-                kinds: Optional[list[str]] = None, n: int = 5) -> dict:
+                kinds: Optional[list[str]] = None, n: int = 5, now=None) -> dict:
         x, y = TO_5186.transform(lon, lat)
         del lat, lon
         table = self.tables["walk" if mode == "walk" else "drive"]
@@ -126,9 +179,33 @@ class ShelterIndex:
                     res["items"].append(self._public(self.shelters[int(j)]) | {"distance_m": int(round(float(dd[j]))),
                                                                               "minutes": None, "provisional": False})
             res["fallback_straight"] = bool(res["items"])
-        res["items"] = res["items"][:n]
+        res["items"] = self._order_open(res["items"][:n], now)
         return res
 
-    def by_gu(self, gu: str) -> list[dict]:
+    @staticmethod
+    def _order_open(items: list[dict], now) -> list[dict]:
+        """지금 연 곳을 앞으로(같은 무리 안에서는 거리 순서 유지). 닫힌 곳은 뒤로 보내되 빼지는 않는다."""
+        if now is None:
+            return items
+        for it in items:
+            it["open_now"] = open_now(it.get("hours"), now)
+        rank = {True: 0, None: 1, False: 2}
+        return sorted(items, key=lambda it: rank[it["open_now"]])
+
+    def by_gu(self, gu: str, now=None) -> list[dict]:
         xs = [self._public(s) for s in self.shelters if s["gu"] == gu]
-        return sorted(xs, key=lambda s: (s["kind"] != "mobile_worker", s["indoor"] != "실내", s["name"]))
+        xs = sorted(xs, key=lambda s: (s["kind"] != "mobile_worker", s["indoor"] != "실내", s["name"]))
+        return self._order_open(xs, now)
+
+    def first_indoor(self, cell_index: int, mode: str, now=None) -> Optional[dict]:
+        """알림 문구용: 칸에서 가장 가까운 실내 쉼터 하나(지금 연 곳 우선). 보행표·차도표는 같은 칸 순서."""
+        table = self.tables["walk" if mode == "walk" else "drive"]
+        cand = []
+        for d, j in zip(table.dist[cell_index], table.idx[cell_index]):
+            if j >= 0 and np.isfinite(d) and self.shelters[int(j)]["indoor"] == "실내":
+                cand.append(self._public(self.shelters[int(j)]) | {"distance_m": int(round(float(d)))} | self._minutes(mode, float(d)))
+        cand = self._order_open(cand, now)
+        if not cand or cand[0].get("open_now") is False:
+            return None
+        c = cand[0]
+        return {"name": c["name"], "indoor": "실내", "distance_m": c["distance_m"], "minutes": c["minutes"], "mode": mode}
