@@ -35,3 +35,10 @@ export function hoursText(h: Shelter['hours']): string {
 export function indoorText(v: Shelter['indoor']): string {
   return v ?? '실내·야외 확인 중';
 }
+
+/** 지금 열었는지 표시(운영시간 자료 기준, 공휴일 미반영) */
+export function openText(v: boolean | null | undefined): string {
+  if (v === true) return '지금 열림';
+  if (v === false) return '지금 닫힘';
+  return '운영 확인 필요';
+}

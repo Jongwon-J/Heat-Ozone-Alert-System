@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../components/Button';
 import { GuGrid } from '../components/GuPicker';
 import { Icon } from '../components/Icon';
+import { Segmented } from '../components/Segmented';
 import { Txt } from '../components/Txt';
 import { requestPermission } from '../state/location';
 import { askNotification, supported } from '../state/notifications';
@@ -19,7 +20,8 @@ export default function Onboarding() {
   const [gu, setGu] = useState<string | null>(s.gu);
 
   const finish = () => {
-    update({ onboarded: true, gu: gu ?? s.gu ?? '중구' });
+    // 건너뛰면 구를 임의로 정하지 않는다(홈에서 '구 고르기'를 보여 줌, 1차 리뷰 B1)
+    update({ onboarded: true, gu: gu ?? s.gu ?? null });
     router.replace('/');
   };
   const next = () => (step < 2 ? setStep(step + 1) : finish());
@@ -42,16 +44,19 @@ export default function Onboarding() {
         ) : null}
         {step === 1 ? (
           <>
-            <Icon name="MapPin" color={c.text} size={40} />
+            <Icon name="LocateFixed" color={c.text} size={40} />
             <Txt v="title" accessibilityRole="header">가까운 쉼터를 찾을 때만 위치를 써요</Txt>
             <Txt v="bodyLg">쉼터 화면을 열 때 한 번만 확인하고, 위치는 저장하지 않아요. 허용하지 않아도 구를 골라 쉼터를 볼 수 있어요.</Txt>
+            <Txt v="label" tone="sub">주로 어떻게 이동하세요?</Txt>
+            <Segmented label="주로 쓰는 이동 수단" value={s.travelMode} onChange={(m) => update({ travelMode: m })}
+              items={[{ key: 'walk', label: '도보', icon: 'Footprints' }, { key: 'moto', label: '오토바이', icon: 'Motorbike' }, { key: 'car', label: '자동차', icon: 'Car' }]} />
           </>
         ) : null}
         {step === 2 ? (
           <>
             <Icon name="Bell" color={c.text} size={40} />
             <Txt v="title" accessibilityRole="header">오존이 높아지거나 내려가면 알려 드릴게요</Txt>
-            <Txt v="bodyLg">근무시간(10~18시)에 하루 최대 2번, 그리고 전날 저녁 7시에 내일 예보를 보내요. 운전 중에는 알림을 열지 않아도 괜찮아요.</Txt>
+            <Txt v="bodyLg">근무시간(10~18시)에 하루 최대 2번 울리고 내려가면 한 번 더 알려요. 전날 저녁 7시에는 내일 예보를 보내요.</Txt>
             {!supported ? <Txt tone="sub">이 기기(웹)에서는 앱 안 배너로 보여 드려요.</Txt> : null}
           </>
         ) : null}

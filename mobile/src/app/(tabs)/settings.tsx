@@ -1,13 +1,14 @@
-/** 설정: 내 구, 위치 공유, 알림 종류, 데모 모드, 서버 주소, 자료 출처. */
+/** 설정: 내 구, 이동 수단, 알림(휴대폰 권한 상태 포함), 위치 공유, 자료 출처. 데모·서버 주소는 '발표·개발용'에 접어 둠. */
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { apiBase } from '../../api/client';
 import { Button } from '../../components/Button';
 import { GuPicker } from '../../components/GuPicker';
 import { Icon } from '../../components/Icon';
 import { Screen } from '../../components/Screen';
 import { Segmented } from '../../components/Segmented';
+import { Switch } from '../../components/Switch';
 import { Txt } from '../../components/Txt';
 import { useLive } from '../../state/live';
 import { locateOnce } from '../../state/location';
@@ -17,11 +18,12 @@ import { radius, space, touch, useTheme } from '../../theme';
 
 export default function SettingsScreen() {
   const { s, update } = useSettings();
-  const { meta, startDemo, stopDemo, online, reRegister } = useLive();
+  const { meta, startDemo, stopDemo, online, reRegister, notifPerm, refreshNotifPerm, remotePush } = useLive();
   const { c } = useTheme();
   const [picker, setPicker] = useState(false);
   const [url, setUrl] = useState(s.apiUrl ?? '');
   const [busy, setBusy] = useState(false);
+  const [dev, setDev] = useState(false);
   const demo = meta?.demo;
 
   const setShare = async (v: boolean) => {
@@ -35,6 +37,7 @@ export default function SettingsScreen() {
   const setAlerts = async (k: 'alerts' | 'forecast', v: boolean) => {
     if (v && supported) await askNotification();
     update({ [k]: v });
+    refreshNotifPerm();
   };
 
   return (
@@ -48,17 +51,62 @@ export default function SettingsScreen() {
         </Pressable>
       </Section>
 
+      <Section title="주로 쓰는 이동 수단">
+        <Segmented label="주로 쓰는 이동 수단" value={s.travelMode} onChange={(m) => update({ travelMode: m })}
+          items={[{ key: 'walk', label: '도보', icon: 'Footprints' }, { key: 'moto', label: '오토바이', icon: 'Motorbike' }, { key: 'car', label: '자동차', icon: 'Car' }]} />
+      </Section>
+
       <Section title="알림">
+        {supported && notifPerm === 'denied' ? (
+          <View style={[styles.warn, { borderColor: c.lineStrong }]}>
+            <Txt>휴대폰 설정에서 이 앱의 알림이 꺼져 있어요. 켜야 경보를 받을 수 있어요.</Txt>
+            <Button kind="secondary" label="휴대폰 설정 열기" onPress={() => Linking.openSettings()} />
+          </View>
+        ) : null}
+        {supported && notifPerm === 'granted' && !remotePush ? (
+          <Txt tone="sub">이 기기에서는 앱이 열려 있을 때만 알림을 받을 수 있어요(Expo Go 제한).</Txt>
+        ) : null}
         <SwitchRow label="오존 발령·해제" sub="내 구 오존이 높아지거나 내려가면 알려 드려요(하루 최대 2번)" value={s.alerts} onChange={(v) => setAlerts('alerts', v)} />
-        <SwitchRow label="전날 저녁 예보" sub="매일 19시, 내일 오존 사각지대 가능성을 공식 예보로 알려 드려요" value={s.forecast} onChange={(v) => setAlerts('forecast', v)} />
-        <SwitchRow label="위치 공유" sub="켜면 알림에 가까운 쉼터를 함께 보내 드려요. 정확한 위치 대신 100m 칸 번호만 3시간 동안 서버 메모리에 두고 저장하지 않아요" value={s.shareLocation} onChange={setShare} />
+        <SwitchRow label="전날 저녁 예보" sub="매일 저녁 7시, 내일 오존이 나쁠 수 있으면 공식 예보로 알려 드려요" value={s.forecast} onChange={(v) => setAlerts('forecast', v)} />
+        <SwitchRow label="알림에 가까운 쉼터 넣기" sub="대략적인 위치(100m 단위)를 3시간만 쓰고 저장하지 않아요" value={s.shareLocation} onChange={setShare} />
         {!supported ? <Txt tone="sub">이 기기(웹)에서는 휴대폰 알림 대신 앱 안 배너로 보여 드려요.</Txt> : null}
       </Section>
 
-      <Section title="데모 모드">
-        <Txt tone="sub">{demo ? `발표용으로 ${demo.date} 하루(10~18시)를 빠르게 재생해요. 재생 중에는 화면 위에 표시돼요.` : '서버가 실제 자료 모드라 데모를 쓸 수 없어요.'}</Txt>
+      <Section title="자료와 한계">
+        <Txt tone="sub">오존: 에어코리아 구별 도시대기측정소 1시간값. 실시간 자료는 확정 전 자료라 나중에 바뀔 수 있어요.</Txt>
+        <Txt tone="sub">폭염 특보·예보: 기상청. 내일 예보는 에어코리아 대기질 예보와 기상청 단기예보만 써요(자체 예측 없음).</Txt>
+        <Txt tone="sub">쉼터: 서울시 무더위쉼터·이동노동자 쉼터 1,045곳. 편의점 동행쉼터·이륜차 정비센터는 준비 중이에요.</Txt>
+        <Txt tone="sub">이동 시간: 도보 분당 80m. 자동차는 서울 평균 통행속도로 계산한 임시값, 오토바이는 거리만 보여 드려요. 오토바이 길찾기는 자동차 경로로 열려요.</Txt>
+        <Button kind="secondary" label="처음 안내 다시 보기" onPress={() => { update({ onboarded: false }); router.replace('/onboarding'); }} />
+      </Section>
+
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: dev }} onPress={() => setDev(!dev)} style={[styles.row, { borderBottomColor: c.line }]}>
+        <Txt v="label" tone="sub" style={{ flex: 1 }}>발표·개발용</Txt>
+        <Icon name={dev ? 'ChevronUp' : 'ChevronDown'} color={c.textSub} />
+      </Pressable>
+      {dev || demo?.running ? (
+        <>
+      <Section title="데모(과거 자료 재생)">
+        <Txt tone="sub">{demo ? '과거 하루(전날 저녁 19시 → 당일 9시 반~19시 반)를 빠르게 재생해요. 재생 중에는 화면 위에 표시돼요.' : '서버가 실제 자료 모드라 데모를 쓸 수 없어요.'}</Txt>
         {demo ? (
           <>
+            {(demo.dates ?? []).length > 1 ? (
+              <View style={{ gap: space.xs }}>
+                {demo.dates.map((d) => {
+                  const on = (s.demoDate ?? demo.date) === d.date;
+                  return (
+                    <Pressable key={d.date} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => update({ demoDate: d.date })}
+                      style={[styles.dateRow, { borderColor: on ? c.text : c.line, borderWidth: on ? 2 : 1 }]}>
+                      <Icon name={on ? 'CircleCheck' : 'Circle'} color={on ? c.text : c.textSub} size={20} />
+                      <View style={{ flex: 1 }}>
+                        <Txt v="label">{d.date}</Txt>
+                        <Txt tone="sub">{d.title}</Txt>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
             <Segmented label="재생 속도(1시간당)" value={String(s.demoSecondsPerHour) as '10' | '20' | '40'} onChange={(v) => update({ demoSecondsPerHour: Number(v) })}
               items={[{ key: '10', label: '10초' }, { key: '20', label: '20초' }, { key: '40', label: '40초' }]} />
             <Button
@@ -70,7 +118,7 @@ export default function SettingsScreen() {
                 try {
                   if (demo.running) await stopDemo();
                   else {
-                    await startDemo();
+                    await startDemo(s.demoDate ?? demo.date);
                     router.push('/');
                   }
                 } finally {
@@ -97,13 +145,8 @@ export default function SettingsScreen() {
         <Button kind="secondary" label="서버 주소 저장" onPress={() => update({ apiUrl: url.trim() || null })} />
       </Section>
 
-      <Section title="자료와 한계">
-        <Txt tone="sub">오존: 에어코리아 구별 도시대기측정소 1시간값. 실시간 자료는 확정 전 자료라 나중에 바뀔 수 있어요.</Txt>
-        <Txt tone="sub">폭염 특보·예보: 기상청. 내일 예보는 에어코리아 대기질 예보와 기상청 단기예보만 써요(자체 예측 없음).</Txt>
-        <Txt tone="sub">쉼터: 서울시 무더위쉼터·이동노동자 쉼터 1,045곳. 편의점 동행쉼터·이륜차 정비센터는 준비 중이에요.</Txt>
-        <Txt tone="sub">이동 시간: 도보 분당 80m. 자동차는 서울 평균 통행속도로 계산한 임시값, 오토바이는 거리만 보여 드려요. 오토바이 길찾기는 자동차 경로로 열려요.</Txt>
-        <Button kind="secondary" label="처음 안내 다시 보기" onPress={() => { update({ onboarded: false }); router.replace('/onboarding'); }} />
-      </Section>
+        </>
+      ) : null}
 
       <GuPicker visible={picker} value={s.gu} onClose={() => setPicker(false)} onPick={(g) => update({ gu: g })} />
     </Screen>
@@ -127,12 +170,14 @@ function SwitchRow({ label, sub, value, onChange }: { label: string; sub: string
         <Txt v="bodyLg">{label}</Txt>
         <Txt tone="sub">{sub}</Txt>
       </View>
-      <Switch value={value} onValueChange={onChange} accessibilityElementsHidden importantForAccessibility="no" />
+      <Switch value={value} onChange={onChange} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touch + 8, paddingVertical: space.sm, borderBottomWidth: 1 },
+  warn: { borderWidth: 1.5, borderRadius: radius, padding: space.md, gap: space.sm },
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderRadius: radius, padding: space.md, minHeight: touch },
   input: { minHeight: touch, borderWidth: 1.5, borderRadius: radius, paddingHorizontal: space.md, fontSize: 16 },
 });

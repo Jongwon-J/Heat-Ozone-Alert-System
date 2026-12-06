@@ -1,8 +1,10 @@
 /**
  * 실시간 연결: 서버 메타(데모 여부)·발령/해제 이벤트 폴링·기기 등록·알림 탭 이동.
- * - 데모: 3초마다 이벤트를 읽어 로컬 알림(Expo Go에서도 동작, 결정대기 11번)
+ * - 데모: 3초마다 이벤트를 읽어 로컬 알림(Expo Go에서도 동작, 결정대기 11번). 서버는 데모 중 원격 푸시를 보내지 않음.
  * - 실서비스: 서버가 원격 푸시를 보내고, 앱은 열려 있을 때 60초마다 놓친 알림만 확인
  * - 이벤트 id로 중복 표시 방지(서버 id는 세션·구·날짜·시각·종류로 고정)
+ * - 기기 등록은 성공할 때까지(연결이 돌아오면) 다시 시도, 푸시 토큰이 바뀌면 다시 등록(1차 리뷰 A3)
+ * - 메타는 저장해 두어 오프라인이어도 데모 띠가 사라지지 않게(1차 리뷰 A11)
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
@@ -13,28 +15,43 @@ import { api } from '../api/endpoints';
 import type { AppEvent, Meta } from '../api/types';
 import { takeNew } from '../logic/events';
 import { lastPosition } from './location';
-import { pushToken, setupNotifications, showLocal, supported } from './notifications';
+import { notificationPermission, pushToken, setupNotifications, showLocal, supported } from './notifications';
 import { useSettings } from './settings';
 
+type Perm = 'granted' | 'denied' | 'undetermined';
 type LiveCtx = {
   meta: Meta | null;
   online: boolean;
   tick: number;              // 상태 화면 새로고침 신호(데모 가상 시각이 흐를 때 증가)
   banner: AppEvent | null;   // 앱 안 배너(웹·포그라운드용)
   dismissBanner: () => void;
-  startDemo: () => Promise<void>;
+  startDemo: (date?: string | null) => Promise<void>;
   stopDemo: () => Promise<void>;
   refreshMeta: () => Promise<void>;
-  /** 새 위치를 얻었을 때(위치 공유 켬) 서버에 칸 번호 갱신 */
   reRegister: () => void;
+  notifPerm: Perm;
+  refreshNotifPerm: () => Promise<void>;
+  remotePush: boolean;       // 원격 푸시 토큰을 받았는지(앱이 꺼져 있어도 알림 가능)
+  homeAlert: boolean;        // 홈이 경보 화면인지(탭바도 어둡게)
+  setHomeAlert: (v: boolean) => void;
 };
 
 const Ctx = createContext<LiveCtx>({
   meta: null, online: true, tick: 0, banner: null, dismissBanner: () => {},
   startDemo: async () => {}, stopDemo: async () => {}, refreshMeta: async () => {}, reRegister: () => {},
+  notifPerm: 'undetermined', refreshNotifPerm: async () => {}, remotePush: false, homeAlert: false, setHomeAlert: () => {},
 });
 
 const SEEN_KEY = 'seen.v1';
+const META_KEY = 'meta.v1';
+const HANDLED_KEY = 'handledResponse.v1';
+
+/** 알림을 눌렀을 때 갈 곳(탭 1번): 발령 → 쉼터, 예보 → 홈 '내일' 강조, 해제 → 홈 */
+export function routeForNotification(kind: unknown) {
+  if (kind === 'issue') router.push({ pathname: '/shelters', params: { from: 'alert' } });
+  else if (kind === 'forecast') router.push({ pathname: '/', params: { focus: 'tomorrow' } });
+  else router.push('/');
+}
 
 export function LiveProvider({ children }: { children: React.ReactNode }) {
   const { ready, s } = useSettings();
@@ -43,44 +60,73 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   const [tick, setTick] = useState(0);
   const [banner, setBanner] = useState<AppEvent | null>(null);
   const [regTick, setRegTick] = useState(0);
+  const [notifPerm, setNotifPerm] = useState<Perm>('undetermined');
+  const [remotePush, setRemotePush] = useState(false);
+  const [homeAlert, setHomeAlert] = useState(false);
   const seen = useRef<string[] | null>(null);
   const token = useRef<string | null>(null);
+  const registeredSig = useRef<string | null>(null);
   const active = useRef(true);
+
+  const refreshNotifPerm = useCallback(async () => {
+    setNotifPerm(await notificationPermission().catch(() => 'undetermined' as Perm));
+  }, []);
 
   useEffect(() => {
     setupNotifications();
+    refreshNotifPerm();
     AsyncStorage.getItem(SEEN_KEY).then((raw) => (seen.current = raw ? JSON.parse(raw) : []));
-    const sub = AppState.addEventListener('change', (st) => (active.current = st === 'active'));
+    AsyncStorage.getItem(META_KEY).then((raw) => raw && setMeta((m) => m ?? JSON.parse(raw)));
+    const sub = AppState.addEventListener('change', (st) => {
+      active.current = st === 'active';
+      if (st === 'active') refreshNotifPerm();
+    });
     if (!supported) return () => sub.remove();
     const resp = Notifications.addNotificationResponseReceivedListener((r) => {
-      const kind = r.notification.request.content.data?.kind;
-      router.push(kind === 'forecast' ? '/' : { pathname: '/shelters', params: { from: 'alert' } });
+      AsyncStorage.setItem(HANDLED_KEY, r.notification.request.identifier).catch(() => {});
+      routeForNotification(r.notification.request.content.data?.kind);
+    });
+    const tok = Notifications.addPushTokenListener(() => {
+      token.current = null;           // 다음 등록 때 새 토큰을 받아 다시 등록
+      setRegTick((t) => t + 1);
     });
     return () => {
       sub.remove();
       resp.remove();
+      tok.remove();
     };
-  }, []);
+  }, [refreshNotifPerm]);
 
   const refreshMeta = useCallback(async () => {
     try {
-      setMeta(await api.meta());
+      const m = await api.meta();
+      setMeta(m);
       setOnline(true);
+      AsyncStorage.setItem(META_KEY, JSON.stringify(m)).catch(() => {});
     } catch {
       setOnline(false);
     }
   }, []);
 
-  // 기기 등록(구·알림 설정·위치 공유). 위치 공유가 꺼져 있으면 좌표를 보내지 않는다.
+  // 기기 등록(구·알림 설정·이동 수단·위치 공유). 같은 내용으로 성공했으면 다시 보내지 않고, 실패하면 연결이 돌아올 때 재시도.
   useEffect(() => {
-    if (!ready || !s.gu || !s.onboarded) return;
+    if (!ready || !s.gu || !s.onboarded || !online) return;
     (async () => {
       token.current = token.current ?? (await pushToken());
+      setRemotePush(!!token.current);
       const pos = s.shareLocation ? lastPosition() : null;
-      api.register({ device_id: s.deviceId, push_token: token.current, gu: s.gu!, alerts: s.alerts, forecast: s.forecast,
-        share_location: s.shareLocation && !!pos, ...(pos ?? {}) }).catch(() => {});
+      const body = { device_id: s.deviceId, push_token: token.current, gu: s.gu!, alerts: s.alerts, forecast: s.forecast,
+        share_location: s.shareLocation && !!pos, mode: s.travelMode, ...(pos ?? {}) };
+      const sig = JSON.stringify({ ...body, lat: undefined, lon: undefined, r: regTick });
+      if (sig === registeredSig.current) return;
+      try {
+        await api.register(body);
+        registeredSig.current = sig;
+      } catch {
+        registeredSig.current = null;
+      }
     })();
-  }, [ready, s.gu, s.alerts, s.forecast, s.shareLocation, s.deviceId, s.onboarded, regTick]);
+  }, [ready, s.gu, s.alerts, s.forecast, s.shareLocation, s.deviceId, s.onboarded, s.travelMode, regTick, online, tick]);
 
   const demoRunning = !!meta?.demo?.running;
   const interval = demoRunning ? 3000 : 60000;
@@ -95,7 +141,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       if (!s.gu || !active.current || seen.current == null) return;
       try {
         const pos = s.shareLocation ? lastPosition() : null;
-        const r = await api.events(s.gu, s.deviceId, pos);
+        const r = await api.events(s.gu, s.deviceId, s.travelMode, pos);
         const { fresh, seen: next } = takeNew(r.items, seen.current);
         seen.current = next;
         AsyncStorage.setItem(SEEN_KEY, JSON.stringify(next)).catch(() => {});
@@ -103,7 +149,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
         const last = wanted[wanted.length - 1];
         if (last) {
           setBanner(last);
-          // 데모이거나 원격 푸시 토큰이 없으면 로컬 알림으로 보여 준다(원격 푸시와 겹치지 않게)
+          // 데모이거나 원격 푸시 토큰이 없으면 로컬 알림으로 보여 준다(데모 중 서버는 원격 푸시를 보내지 않음)
           if (demoRunning || !token.current) for (const e of wanted) await showLocal(e.title, e.body, { kind: e.kind, eventId: e.id });
         }
       } catch {}
@@ -114,22 +160,37 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       stop = true;
       clearInterval(id);
     };
-  }, [ready, s.gu, s.deviceId, s.alerts, s.forecast, s.shareLocation, interval, demoRunning, refreshMeta]);
+  }, [ready, s.gu, s.deviceId, s.alerts, s.forecast, s.shareLocation, s.travelMode, interval, demoRunning, refreshMeta]);
 
-  const startDemo = useCallback(async () => {
-    setMeta(await api.demoStart(s.demoSecondsPerHour));
+  const startDemo = useCallback(async (date?: string | null) => {
+    setMeta(await api.demoStart(s.demoSecondsPerHour, date ?? s.demoDate));
     setBanner(null);
-  }, [s.demoSecondsPerHour]);
+  }, [s.demoSecondsPerHour, s.demoDate]);
   const stopDemo = useCallback(async () => {
     setMeta(await api.demoStop());
     setBanner(null);
   }, []);
 
   const value = useMemo(
-    () => ({ meta, online, tick, banner, dismissBanner: () => setBanner(null), startDemo, stopDemo, refreshMeta, reRegister: () => setRegTick((t) => t + 1) }),
-    [meta, online, tick, banner, startDemo, stopDemo, refreshMeta],
+    () => ({ meta, online, tick, banner, dismissBanner: () => setBanner(null), startDemo, stopDemo, refreshMeta,
+      reRegister: () => setRegTick((t) => t + 1), notifPerm, refreshNotifPerm, remotePush, homeAlert, setHomeAlert }),
+    [meta, online, tick, banner, startDemo, stopDemo, refreshMeta, notifPerm, refreshNotifPerm, remotePush, homeAlert],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** 앱이 완전히 꺼진 상태에서 알림을 눌러 켜졌을 때(cold start)도 쉼터로 보낸다(1차 리뷰 A4). 루트 레이아웃 안에서 쓴다. */
+export function useColdStartNotification() {
+  const last = supported ? Notifications.useLastNotificationResponse() : null;
+  useEffect(() => {
+    if (!last) return;
+    const id = last.notification.request.identifier;
+    AsyncStorage.getItem(HANDLED_KEY).then((h) => {
+      if (h === id) return;
+      AsyncStorage.setItem(HANDLED_KEY, id).catch(() => {});
+      setTimeout(() => routeForNotification(last.notification.request.content.data?.kind), 0);
+    });
+  }, [last]);
 }
 
 export const useLive = () => useContext(Ctx);

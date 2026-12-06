@@ -54,6 +54,7 @@ export type Shelter = {
   distance_m?: number;
   minutes?: number | null;
   provisional?: boolean;
+  open_now?: boolean | null;
 };
 
 export type NearestResponse = {
@@ -67,20 +68,23 @@ export type NearestResponse = {
 
 export type AppEvent = {
   id: string;
-  kind: 'issue' | 'release' | 'forecast';
+  kind: 'issue' | 'release' | 'close' | 'forecast';
   gu: string;
   title: string;
   body: string;
   at: string;
   label?: number;
   state?: StateKey;
-  nearest?: { name: string; minutes: number; distance_m: number; indoor: string } | null;
+  nearest?: { name: string; minutes: number | null; distance_m: number; indoor: string; mode: TravelMode } | null;
 };
 
 export type Meta = {
   mode: 'demo' | 'live';
   now: string;
-  demo: { date: string; running: boolean; phase: 'idle' | 'prev_evening' | 'playing' | 'ended'; session: string; seconds_per_hour: number; label: string } | null;
+  demo: {
+    date: string; running: boolean; phase: 'idle' | 'prev_evening' | 'playing' | 'ended'; session: string;
+    seconds_per_hour: number; label: string; dates: { date: string; title: string }[];
+  } | null;
   travel: Record<TravelMode, TravelCfg>;
   notes: string[];
 };

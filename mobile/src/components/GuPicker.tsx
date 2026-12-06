@@ -49,7 +49,7 @@ export function GuPicker({ visible, value, onClose, onPick }: { visible: boolean
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  cell: { minHeight: touch, minWidth: 96, flexGrow: 1, flexBasis: '30%', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderRadius: radius },
+  cell: { minHeight: touch, width: '31.5%', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderRadius: radius },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: screenPad, borderBottomWidth: 1 },
   close: { width: touch, height: touch, alignItems: 'center', justifyContent: 'center' },
 });

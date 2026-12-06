@@ -11,10 +11,11 @@ export const api = {
   nearest: (lat: number, lon: number, mode: TravelMode, indoorOnly: boolean, kinds: string[]) =>
     request<NearestResponse>('/v1/shelters/nearest', post({ lat, lon, mode, indoor_only: indoorOnly, kinds })),
   byGu: (gu: string) => request<{ gu: string; items: Shelter[]; note: string }>(`/v1/shelters/by-gu?gu=${encodeURIComponent(gu)}`),
-  events: (gu: string, deviceId: string, pos?: { lat: number; lon: number } | null) =>
-    request<{ session: string; now: string; items: AppEvent[] }>('/v1/events', post({ gu, device_id: deviceId, ...(pos ?? {}) })),
-  register: (b: { device_id: string; push_token: string | null; gu: string; alerts: boolean; forecast: boolean; share_location: boolean; lat?: number; lon?: number }) =>
+  allShelters: () => request<{ items: Shelter[] }>('/v1/shelters/all'),
+  events: (gu: string, deviceId: string, mode: TravelMode, pos?: { lat: number; lon: number } | null) =>
+    request<{ session: string; now: string; items: AppEvent[] }>('/v1/events', post({ gu, device_id: deviceId, mode, ...(pos ?? {}) })),
+  register: (b: { device_id: string; push_token: string | null; gu: string; alerts: boolean; forecast: boolean; share_location: boolean; mode: TravelMode; lat?: number; lon?: number }) =>
     request<{ ok: boolean }>('/v1/devices', post(b)),
-  demoStart: (secondsPerHour?: number) => request<Meta>('/v1/demo/start', post({ seconds_per_hour: secondsPerHour ?? null })),
+  demoStart: (secondsPerHour?: number, date?: string | null) => request<Meta>('/v1/demo/start', post({ seconds_per_hour: secondsPerHour ?? null, date: date ?? null })),
   demoStop: () => request<Meta>('/v1/demo/stop', post({})),
 };

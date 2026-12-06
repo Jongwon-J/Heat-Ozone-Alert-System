@@ -59,10 +59,13 @@ export const neutral = {
     accent: '#F7F2F2',
     onAccent: '#161212',
     disabled: '#9A8E8E',
-    banner: '#F7F2F2',
-    onBanner: '#161212',
+    banner: '#2A2222',
+    onBanner: '#F7F2F2',
   },
 } as const;
+
+/** 지도 채움: 안전 구가 흰 바탕에서 '빈 칸'처럼 보이지 않게 한 단계 진하게(1차 리뷰 C11) */
+export const mapFill = { light: { safe: '#A9D3B8', none: '#E3E6EA' }, dark: { safe: '#2E5A40', none: '#2A2E33' } } as const;
 
 export type Neutral = { [K in keyof typeof neutral.light]: string };
 export type StatusPalette = { [K in StateKey]: { fg: string; solid: string; onSolid: string; tint: string } };

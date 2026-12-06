@@ -2,6 +2,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { setApiBase } from '../api/client';
+import type { TravelMode } from '../api/types';
 
 export type Settings = {
   onboarded: boolean;
@@ -12,11 +13,13 @@ export type Settings = {
   apiUrl: string | null;
   deviceId: string;
   demoSecondsPerHour: number;
+  travelMode: TravelMode;      // 주로 쓰는 이동 수단(쉼터 화면·알림 시간 계산에 기억, 1차 리뷰 B6)
+  demoDate: string | null;
 };
 
 const KEY = 'settings.v1';
 const newId = () => `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-const DEFAULTS: Settings = { onboarded: false, gu: null, shareLocation: false, alerts: true, forecast: true, apiUrl: null, deviceId: '', demoSecondsPerHour: 20 };
+const DEFAULTS: Settings = { onboarded: false, gu: null, shareLocation: false, alerts: true, forecast: true, apiUrl: null, deviceId: '', demoSecondsPerHour: 20, travelMode: 'walk', demoDate: null };
 
 type Ctx = { ready: boolean; s: Settings; update: (p: Partial<Settings>) => void };
 const SettingsCtx = createContext<Ctx>({ ready: false, s: DEFAULTS, update: () => {} });

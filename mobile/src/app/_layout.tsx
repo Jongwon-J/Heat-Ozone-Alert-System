@@ -2,9 +2,19 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { LiveProvider } from '../state/live';
+import { LiveProvider, useColdStartNotification } from '../state/live';
 import { SettingsProvider } from '../state/settings';
 import { ThemeScope } from '../theme';
+
+function Nav() {
+  useColdStartNotification();
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="onboarding" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+    </Stack>
+  );
+}
 
 export default function Root() {
   return (
@@ -13,10 +23,7 @@ export default function Root() {
         <SettingsProvider>
           <LiveProvider>
             <StatusBar style="auto" />
-            <Stack screenOptions={{ headerShown: false }}>
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="onboarding" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
-            </Stack>
+            <Nav />
           </LiveProvider>
         </SettingsProvider>
       </ThemeScope>
