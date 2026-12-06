@@ -71,17 +71,17 @@ export default function SettingsScreen() {
       <Section title="알림">
         {supported && notifPerm === 'denied' ? (
           <View style={[styles.warn, { borderColor: c.lineStrong }]}>
-            <Txt>휴대폰 설정에서 이 앱 알림이 꺼져 있어 경보가 오지 않아요</Txt>
+            <Txt>휴대폰에서 이 앱 알림이 꺼져 있어요</Txt>
             <Button kind="secondary" label="휴대폰 설정 열기" onPress={() => Linking.openSettings()} />
           </View>
         ) : null}
         {supported && notifPerm === 'granted' && !remotePush ? (
-          <Txt tone="sub">이 기기에선 앱이 열려 있을 때만 알림이 와요(Expo Go 제한)</Txt>
+          <Txt tone="sub">이 기기는 앱이 열려 있을 때만 알림이 와요(Expo Go)</Txt>
         ) : null}
         <Card pad={0}>
-        <SwitchRow label="오존 나쁨 알림" sub="내 구 오존이 나빠지면 하루 2번까지, 다시 괜찮아지면 한 번 알림이 와요" value={s.alerts} onChange={(v) => setAlerts('alerts', v)} />
-        <SwitchRow label="내일 예보 알림" sub="매일 저녁 7시, 내일 오존이 나쁠 것 같으면 알림이 와요" value={s.forecast} onChange={(v) => setAlerts('forecast', v)} />
-        <SwitchRow label="알림에 가까운 쉼터 넣기" sub="알림에 가장 가까운 쉼터가 같이 와요, 위치는 100m 단위로 3시간만 써요" value={s.shareLocation} onChange={setShare} last />
+        <SwitchRow label="실시간 경보" sub="오존 '나쁨'·폭염특보 발령, 해제 시 알림" value={s.alerts} onChange={(v) => setAlerts('alerts', v)} />
+        <SwitchRow label="내일 예보" sub="매일 오후 7시" value={s.forecast} onChange={(v) => setAlerts('forecast', v)} />
+        <SwitchRow label="알림에 가까운 쉼터 표시" sub="위치는 저장되지 않아요" value={s.shareLocation} onChange={setShare} last />
         </Card>
         {!supported ? <Txt tone="sub">웹에서는 알림이 앱 화면 위에 떠요</Txt> : null}
       </Section>
@@ -93,7 +93,7 @@ export default function SettingsScreen() {
         <Txt tone="sub">쉼터: 서울시 무더위 쉼터·이동노동자 쉼터 1,045곳. 편의점 동행쉼터·이륜차 정비센터는 준비 중이에요. 운영시간은 공휴일을 반영하지 못해요.</Txt>
         <Txt tone="sub">이동 시간: 도보는 분당 80m, 자동차는 서울 평균 통행속도로 잰 대략값이에요. 오토바이는 공식 속도 자료가 없어 거리만 나오고, 길찾기는 자동차 경로로 열려요.</Txt>
         <Txt tone="sub">위치: 쉼터를 찾을 때만 쓰고 저장하지 않아요.</Txt>
-        <Button kind="secondary" label="처음 안내 다시 보기" onPress={() => { update({ onboarded: false }); router.replace('/onboarding'); }} />
+        <Button kind="secondary" label="앱 사용법" onPress={() => { update({ onboarded: false }); router.replace('/onboarding'); }} />
       </Section>
 
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: dev }} onPress={() => setDev(!dev)} style={[styles.row, styles.last]}>

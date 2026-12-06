@@ -34,7 +34,8 @@ export function EventBanner() {
     <View accessibilityLiveRegion="assertive" style={[styles.wrap, { backgroundColor: c.card }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${banner.title}. ${banner.body}`} onPress={go} style={styles.main}>
         <Icon name={banner.kind === 'issue' ? 'TriangleAlert' : banner.kind === 'release' ? 'CircleCheck' : 'Bell'} color={tone.fg} size={20} />
-        <Txt v="label" numberOfLines={1} style={{ flex: 1 }}>{banner.title}</Txt>
+        {/* 푸시 제목의 '[쉼표]'는 앱 안에서는 빼고 보여 준다 */}
+        <Txt v="label" numberOfLines={1} style={{ flex: 1 }}>{banner.title.replace(/^\[쉼표\]\s*/, '')}</Txt>
         <Icon name="ChevronRight" color={c.textSub} size={20} />
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="알림 닫기" onPress={dismissBanner} style={styles.close}>

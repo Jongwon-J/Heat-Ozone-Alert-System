@@ -143,4 +143,4 @@ class DemoKmaWarning:
     def heat_warning(self, now: dt.datetime) -> HeatWarning:
         hw = self.bundle.b["heat_warning"]
         v = hw["value"] if now.date() == self.bundle.date else hw["prev"]
-        return HeatWarning(bool(v), hw["method"])
+        return HeatWarning(bool(v), hw["method"], level="특보" if v else None)

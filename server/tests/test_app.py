@@ -264,10 +264,26 @@ def test_second_demo_date_compound(client):
     client.post("/v1/demo/stop")
 
 
-def test_alert_text_one_sentence():
+NEAR = {"name": "화곡6동주민센터", "indoor": "실내", "minutes": 3, "distance_m": 230, "mode": "walk"}
+
+
+def test_push_text_table():
+    """명세 표 그대로: 제목 '[쉼표] + 구 + 무슨 일 + 숫자', 본문 '할 일 + 가까운 쉼터'."""
     from app.core.messages import alert_text
-    t, b = alert_text("issue", "강서구", "blind", {"name": "x", "indoor": "실내", "minutes": 3, "distance_m": 230, "mode": "walk"})
-    assert b == "가까운 실내 쉼터 도보 3분" and b.count(".") == 0
+    # 사각지대(특보 없는 오존 나쁨)
+    assert alert_text("issue", "강서구", "blind", NEAR, ppm=0.098) == (
+        "[쉼표] 강서구 오존 '나쁨' (폭염특보 없음)", "덥지 않아도 오존은 높아요. 무리한 야외 작업은 피하세요.")
+    # 특보를 모를 때의 오존 나쁨 발령(쉼터 포함 / 위치 모르면 쉼터 문장 뺌)
+    assert alert_text("issue", "강서구", "blind", NEAR, ppm=0.098, warning_known=False) == (
+        "[쉼표] 강서구 오존 '나쁨' 0.098ppm", "야외 작업은 잠시 쉬고, 가까운 쉼터를 이용하세요. 화곡6동주민센터 도보 3분")
+    assert alert_text("issue", "강서구", "blind", None, ppm=0.098, warning_known=False)[1] == "야외 작업은 잠시 쉬고, 가까운 쉼터를 이용하세요."
+    # 복합 위험
+    assert alert_text("issue", "강서구", "compound", NEAR, ppm=0.1, warning_level="경보") == (
+        "[쉼표] 강서구 폭염경보·오존 나쁨", "야외활동 자제. 물 자주 마시기. 가까운 쉼터 도보 3분")
+    assert alert_text("issue", "강서구", "compound", None, warning_level="주의보") == ("[쉼표] 강서구 폭염주의보·오존 나쁨", "야외활동 자제. 물 자주 마시기.")
+    assert alert_text("issue", "강서구", "compound", {**NEAR, "mode": "car"})[1].endswith("가까운 쉼터 차 약 3분")
+    # 해제
+    assert alert_text("release", "강서구", "safe", None, ppm=0.071, label=15, grade="보통") == ("[쉼표] 강서구 오존 '보통'으로 내려갔어요", "15시 기준 0.071ppm")
 
 
 # ---------- 2차 리뷰 반영 ----------
@@ -278,12 +294,6 @@ def test_forecast_heat_possible_status():
     wx = HourlyForecast(hours={14: (35.0, 50.0)}, issued="x", note=None)
     r = judge(oz, wx, RULES)
     assert r.status == "heat_possible" and "폭염 특보도 가능" in r.message
-
-
-def test_release_text_keeps_heat_warning():
-    from app.core.messages import alert_text
-    assert "폭염 특보는 계속" in alert_text("release", "관악구", "heat", None)[1]
-    assert "폭염" not in alert_text("release", "관악구", "safe", None)[1]
 
 
 def test_events_device_cap(client):
@@ -309,7 +319,14 @@ def test_demo_cap_resets_per_session(client):
     client.post("/v1/demo/stop")
 
 
-def test_forecast_text_source_tail():
+def test_forecast_push_text():
     from app.core.messages import forecast_text
-    assert forecast_text({"message": "m", "approximate": True})[1].endswith("과거 자료로 재현")
-    assert forecast_text({"message": "m", "approximate": False})[1].endswith("에어코리아·기상청 예보")
+    assert forecast_text({"message": "m"}, "마포구", (11, 18)) == ("[쉼표] 내일 마포구 오존 '나쁨' 예보", "11~18시 야외 일정이 있다면 미리 확인하세요.")
+
+
+def test_live_heat_warning_level(monkeypatch):
+    from app.adapters import live
+    t6 = "o 폭염주의보 : 서울(서울동남권), 경기도\r\no 폭염경보 : 서울(서울서북권)"
+    monkeypatch.setattr(live, "_get", lambda *a, **k: {"response": {"body": {"items": {"item": [{"t6": t6}]}}}})
+    w = live.LiveKmaWarning("k").heat_warning(None)
+    assert w.active and w.level == "경보"

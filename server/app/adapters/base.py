@@ -42,6 +42,7 @@ class HeatWarning:
     active: bool
     method: str                  # '기상청 특보' 또는 '재현값(...)'
     known: bool = True           # 자료를 받지 못했으면 False
+    level: Optional[str] = None  # '경보'·'주의보'(실서비스 특보문), 데모 재현값은 '특보'
 
 
 @dataclass

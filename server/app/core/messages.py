@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-PROVISIONAL_NOTE = "실시간 자료는 확정 전 자료라 나중에 바뀔 수 있어요"
+PROVISIONAL_NOTE = "실시간 자료는 확정 전이라 바뀔 수 있어요"
 DEMO_NOTE = "과거 확정자료를 재생하고 있어요"
 
 HEADLINE = {
@@ -15,38 +15,55 @@ HEADLINE = {
 }
 SUBLINE = {
     "safe": "오존과 더위 모두 기준 아래예요",
-    "heat": "물 자주 드시고, 가까운 쉼터에서 쉬어 가세요",
-    "blind": "한 건 끝나면 실내 쉼터에서 잠깐 쉬어 가세요",
-    "compound": "다음 콜 전에 실내 쉼터에서 쉬고, 물 자주 드세요",
+    "heat": "물 자주 마시고, 쉼터에서 쉬어 가세요",
+    "blind": "덥지 않아도 야외 작업은 쉬어 가세요",
+    "compound": "야외활동은 줄이고 물 자주 마시세요",
     "unknown": "잠시 뒤 다시 확인해 볼게요",
 }
-SUBLINE_WARNING_UNKNOWN = "폭염 특보를 확인하는 중이니 실내 쉼터에서 잠깐 쉬어 가세요"
+SUBLINE_WARNING_UNKNOWN = "특보 확인 중 · 야외 작업은 쉬어 가세요"
 
 
 MODE_WORD = {"walk": "도보", "car": "차"}
+APP = "[쉼표]"
+
+
+def _ppm(v: Optional[float]) -> str:
+    return f"{v:.3f}" if v is not None else "-"
+
+
+def _travel(nearest: dict) -> Optional[str]:
+    """'도보 4분' / '차 약 3분'. 시간이 없으면 None."""
+    if not nearest.get("minutes"):
+        return None
+    mode = nearest.get("mode", "walk")
+    return f"{MODE_WORD.get(mode, '도보')} {'약 ' if mode == 'car' else ''}{nearest['minutes']}분"
 
 
 def shelter_phrase(nearest: Optional[dict]) -> str:
-    """한 문장 + 행동 하나. 위치를 모르면 앱에서 볼 수 있다는 안내만."""
-    if not nearest:
-        return "가까운 실내 쉼터는 앱에서 바로 볼 수 있어요"
-    where = "실내 쉼터" if nearest.get("indoor") == "실내" else "쉼터"
-    if nearest.get("minutes"):
-        return f"가까운 {where} {MODE_WORD.get(nearest.get('mode', 'walk'), '도보')} {nearest['minutes']}분"
-    return f"가까운 {where} {nearest['distance_m']:,}m"
+    """'{쉼터명} 도보 N분'. 위치를 모르면 빈 문자열(문장을 뺀다)."""
+    if not nearest or not _travel(nearest):
+        return ""
+    return f"{nearest['name']} {_travel(nearest)}"
 
 
-def alert_text(kind: str, gu: str, state: str, nearest: Optional[dict]) -> tuple[str, str]:
+def alert_text(kind: str, gu: str, state: str, nearest: Optional[dict], ppm: Optional[float] = None,
+               warning_known: bool = True, warning_level: Optional[str] = None, label: Optional[int] = None,
+               grade: Optional[str] = None) -> tuple[str, str]:
+    """푸시 문구: 제목 '[쉼표] + 구 + 무슨 일 + 숫자', 본문 '할 일 + 가까운 쉼터'(위치를 모르면 쉼터 문장 뺌)."""
     if kind == "issue":
-        title = f"{gu} 오존 나쁨" + (" · 폭염 특보 중" if state == "compound" else "")
-        return title, shelter_phrase(nearest)
+        if state == "compound":
+            t = _travel(nearest) if nearest else None
+            body = "야외활동 자제. 물 자주 마시기." + (f" 가까운 쉼터 {t}" if t else "")
+            return f"{APP} {gu} 폭염{warning_level or '특보'}·오존 나쁨", body
+        if warning_known:      # 특보 없는 오존 나쁨(사각지대)
+            return f"{APP} {gu} 오존 '나쁨' (폭염특보 없음)", "덥지 않아도 오존은 높아요. 무리한 야외 작업은 피하세요."
+        sp = shelter_phrase(nearest)
+        return (f"{APP} {gu} 오존 '나쁨' {_ppm(ppm)}ppm",
+                "야외 작업은 잠시 쉬고, 가까운 쉼터를 이용하세요." + (f" {sp}" if sp else ""))
     if kind == "close":
-        return f"{gu} 오늘 오존 알림 마감", "측정값이 끊겨 오존이 내려갔는지 확인하지 못했어요"
-    if state == "heat":
-        return f"{gu} 오존 내려감", "오존은 내려갔지만 폭염 특보는 계속돼요"
-    return f"{gu} 오존 내려감", "오존이 기준 아래로 내려갔어요"
+        return f"{APP} {gu} 오늘 오존 알림 마감", "측정이 끊겨 해제를 확인하지 못했어요"
+    return f"{APP} {gu} 오존 '{grade or '보통'}'으로 내려갔어요", f"{label}시 기준 {_ppm(ppm)}ppm"
 
 
-def forecast_text(result: dict) -> tuple[str, str]:
-    src = "과거 자료로 재현" if result.get("approximate") else "에어코리아·기상청 예보"
-    return "내일 오존 예보", f"{result['message']} · {src}"
+def forecast_text(result: dict, gu: str, work_hours: tuple[int, int] = (11, 18)) -> tuple[str, str]:
+    return f"{APP} 내일 {gu} 오존 '나쁨' 예보", f"{work_hours[0]}~{work_hours[1]}시 야외 일정이 있다면 미리 확인하세요."

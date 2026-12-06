@@ -193,14 +193,16 @@ class Service:
         if (is_prev_evening or not self.s.is_demo) and self._forecast_due(now):
             r = self.tomorrow()
             if r["status"] == "possible":
-                t, b = messages.forecast_text(r)
+                t, b = messages.forecast_text(r, forecast_gu or gu, tuple(self.rules["work_hours"]))
                 out.append({"id": f"{self.session}:fc:{r['for_date']}", "kind": "forecast", "gu": forecast_gu or gu,
                             "title": t, "body": b, "at": now.isoformat(), "forecast": r})
         warning = self._warning(now)
         series = self._series(gu, now)
         now_label = now.hour if now.date() == series.date else None
         for e in alerts.scan(gu, series.date, series.labels, warning.active, self.rules, self.session, now_label):
-            t, b = messages.alert_text(e.kind, gu, e.state, nearest if e.kind == "issue" else None)
+            t, b = messages.alert_text(e.kind, gu, e.state, nearest if e.kind == "issue" else None, ppm=e.o3,
+                                       warning_known=warning.known, warning_level=warning.level, label=e.label,
+                                       grade=ozone_grade_word(e.o3))
             out.append(e.dict() | {"title": t, "body": b, "at": f"{e.date}T{e.label:02d}:00",
                                    "nearest": nearest if e.kind == "issue" else None})
         return out

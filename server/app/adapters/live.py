@@ -215,5 +215,6 @@ class LiveKmaWarning:
             return HeatWarning(False, "기상청 특보(받지 못함)", known=False)
         # t6 = 발효 중인 특보, 줄마다 "o 풍랑주의보 : 동해전해상, ..." (\r\n 구분, 2026-12-06 실제 응답). t7 = 예비특보라 안 씀
         lines = [ln.strip() for it in items for ln in str(it.get("t6", "")).splitlines()]
-        active = any(re.match(r"o\s*폭염(주의보|경보)\s*:", ln) and "서울" in ln.split(":", 1)[1] for ln in lines)
-        return HeatWarning(active, "기상청 특보")
+        kinds = {m.group(1) for ln in lines if (m := re.match(r"o\s*폭염(주의보|경보)\s*:", ln)) and "서울" in ln.split(":", 1)[1]}
+        level = "경보" if "경보" in kinds else "주의보" if kinds else None
+        return HeatWarning(bool(kinds), "기상청 특보", level=level)
