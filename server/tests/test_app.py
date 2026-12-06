@@ -85,7 +85,7 @@ def wx(ta, rh=50):
 
 
 @pytest.mark.parametrize("grade,ta,expect", [
-    ("나쁨", 28, "possible"), ("매우나쁨", 28, "possible"), ("나쁨", 36, "not_expected"),
+    ("나쁨", 28, "possible"), ("매우나쁨", 28, "possible"), ("나쁨", 36, "heat_possible"),
     ("보통", 28, "not_expected"), (None, 28, "no_forecast"),
 ])
 def test_forecast_rule(grade, ta, expect):
@@ -262,3 +262,28 @@ def test_alert_text_one_sentence():
     from app.core.messages import alert_text
     t, b = alert_text("issue", "강서구", "blind", {"name": "x", "indoor": "실내", "minutes": 3, "distance_m": 230, "mode": "walk"})
     assert b == "가까운 실내 쉼터 도보 3분" and b.count(".") == 0
+
+
+# ---------- 2차 리뷰 반영 ----------
+def test_forecast_heat_possible_status():
+    from app.adapters.base import HourlyForecast, OzoneForecast
+    from app.core.forecast import judge
+    oz = OzoneForecast(grade="나쁨", issued="x", note=None)
+    wx = HourlyForecast(hours={14: (35.0, 50.0)}, issued="x", note=None)
+    r = judge(oz, wx, RULES)
+    assert r.status == "heat_possible" and "폭염 특보도 가능" in r.message
+
+
+def test_release_text_keeps_heat_warning():
+    from app.core.messages import alert_text
+    assert "폭염 특보는 계속" in alert_text("release", "관악구", "heat", None)[1]
+    assert "폭염" not in alert_text("release", "관악구", "safe", None)[1]
+
+
+def test_events_device_cap(client):
+    from app.main import svc
+    svc.devices.upsert("devevcap01", None, "강서구", True, True, None)
+    items = [{"id": f"t:{g}:2024-06-14:13:issue", "kind": "issue"} for g in ("강서구", "마포구", "종로구")]
+    assert len(svc.filter_for_device("devevcap01", items)) == 2
+    assert len(svc.filter_for_device("devevcap01", items)) == 2     # 같은 요청을 다시 해도 같은 2건
+    assert len(svc.filter_for_device("unknowndev", items)) == 3

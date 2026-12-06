@@ -180,6 +180,22 @@ class Service:
                                    "nearest": nearest if e.kind == "issue" else None})
         return out
 
+    def filter_for_device(self, device_id: str, items: list[dict]) -> list[dict]:
+        """앱이 직접 띄우는 알림(데모·Expo Go)에도 기기 기준 하루 2회를 적용(2차 리뷰 A6).
+        이미 이 기기에 준 이벤트는 그대로 두고, 새 발령은 한도 안에서만 기록·전달한다. 등록 안 된 기기는 거르지 않는다."""
+        if device_id not in self.devices.devices:
+            return items
+        today = self.now().date().isoformat()
+        cap = self.rules["max_alerts_per_day"]
+        out = []
+        for ev in items:
+            if ev["id"] in self.devices.devices[device_id]["sent"]:
+                out.append(ev)
+            elif self.devices.should_send(device_id, ev, today, cap):
+                self.devices.mark_sent(device_id, ev, today)
+                out.append(ev)
+        return out
+
     # ---------- 푸시 발송(백그라운드, 실서비스만) ----------
     def dispatch_once(self) -> int:
         """데모에서는 원격 푸시를 보내지 않는다(앱이 로컬 알림으로 띄움 → 두 번 울리지 않게, 1차 리뷰 A12)."""

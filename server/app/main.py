@@ -139,7 +139,10 @@ def events(req: EventsReq):
     if req.lat is not None and req.lon is not None:
         cell = svc.shelters.cell_id(req.lat, req.lon)
         near = svc.shelters.first_indoor(int(cell[1:]), req.mode, svc.now()) if cell else None
-    return {"session": svc.session, "now": svc.now().isoformat(), "items": svc.events(req.gu, near)}
+    items = svc.events(req.gu, near)
+    if req.device_id:
+        items = svc.filter_for_device(req.device_id, items)
+    return {"session": svc.session, "now": svc.now().isoformat(), "items": items}
 
 
 class DeviceReq(BaseModel):
