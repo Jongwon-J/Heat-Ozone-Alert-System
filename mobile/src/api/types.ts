@@ -37,7 +37,7 @@ export type Tomorrow = {
   label: string;
 };
 
-export type TravelMode = 'walk' | 'moto' | 'car';
+export type TravelMode = 'walk' | 'car';
 export type TravelCfg = { m_per_min: number | null; provisional: boolean; source: string };
 
 export type Shelter = {

@@ -23,7 +23,7 @@ SUBLINE = {
 SUBLINE_WARNING_UNKNOWN = "폭염 특보를 확인하는 중이니 실내 쉼터에서 잠깐 쉬어 가세요"
 
 
-MODE_WORD = {"walk": "도보", "car": "자동차", "moto": "오토바이"}
+MODE_WORD = {"walk": "도보", "car": "차"}
 
 
 def shelter_phrase(nearest: Optional[dict]) -> str:

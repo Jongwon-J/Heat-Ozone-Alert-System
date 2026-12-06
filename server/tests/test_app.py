@@ -122,9 +122,16 @@ def test_nearest_city_hall(client):
 @needs_data
 def test_nearest_modes(client):
     car = client.post("/v1/shelters/nearest", json={"lat": 37.5663, "lon": 126.9779, "mode": "car"}).json()
-    moto = client.post("/v1/shelters/nearest", json={"lat": 37.5663, "lon": 126.9779, "mode": "moto"}).json()
-    assert car["items"][0]["provisional"] is True and car["items"][0]["minutes"] is not None
-    assert all(i["minutes"] is None for i in moto["items"])          # 출처 없는 속도는 시간 표시 안 함
+    assert car["items"][0]["provisional"] is True and car["items"][0]["minutes"] == max(1, round(car["items"][0]["distance_m"] / 366.7))
+    # 이동 수단은 도보·차만(오토바이 삭제)
+    assert client.post("/v1/shelters/nearest", json={"lat": 37.5663, "lon": 126.9779, "mode": "moto"}).status_code == 422
+
+
+@needs_data
+def test_nearest_keeps_distance_order_with_closed(client):
+    r = client.post("/v1/shelters/nearest", json={"lat": 37.5663, "lon": 126.9779, "mode": "walk"}).json()
+    d = [i["distance_m"] for i in r["items"]]
+    assert d == sorted(d) and all("open_now" in i for i in r["items"])
 
 
 @needs_data
@@ -236,13 +243,12 @@ def test_push_marked_only_on_success(monkeypatch, tmp_path):
 
 
 @needs_data
-def test_nearest_open_first(client):
+def test_nearest_closed_keep_distance_order(client):
     from app.main import svc
-    svc.clock.seek("19:10")      # 금요일 19시: 평일 09~18 시설은 닫힘
+    svc.clock.seek("19:10")      # 금요일 19시: 평일 09~18 시설은 닫힘 → 순서는 거리 그대로, 닫힘 표시만
     r = client.post("/v1/shelters/nearest", json={"lat": 37.5509, "lon": 126.8497, "mode": "walk"}).json()
-    flags = [i["open_now"] for i in r["items"]]
-    rank = {True: 0, None: 1, False: 2}
-    assert [rank[f] for f in flags] == sorted(rank[f] for f in flags)
+    d = [i["distance_m"] for i in r["items"]]
+    assert d == sorted(d) and False in [i["open_now"] for i in r["items"]]
     svc.clock.stop()
 
 

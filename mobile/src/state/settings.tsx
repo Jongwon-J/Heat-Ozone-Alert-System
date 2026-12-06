@@ -34,6 +34,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.getItem(KEY)
       .then((raw) => {
         const v = { ...DEFAULTS, ...(raw ? (JSON.parse(raw) as Partial<Settings>) : {}) };
+        if ((v.travelMode as string) === 'moto') v.travelMode = 'car';     // 오토바이 삭제(이전 설정 옮기기)
         if (!v.deviceId) v.deviceId = newId();
         setApiBase(v.apiUrl);
         setS(v);

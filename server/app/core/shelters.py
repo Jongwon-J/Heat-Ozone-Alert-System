@@ -206,16 +206,20 @@ class ShelterIndex:
                     res["items"].append(self._public(self.shelters[int(j)]) | {"distance_m": int(round(float(dd[j]))),
                                                                               "minutes": None, "provisional": False})
             res["fallback_straight"] = bool(res["items"])
-        res["items"] = self._order_open(res["items"][:n], now)
+        # 거리 순서 그대로(닫힌 곳도 자리를 지키고 화면에서 흐리게 + '닫힘'), 열림 여부만 붙인다
+        res["items"] = self._order_open(res["items"][:n], now, keep_order=True)
         return res
 
     @staticmethod
-    def _order_open(items: list[dict], now) -> list[dict]:
-        """지금 연 곳을 앞으로(같은 무리 안에서는 거리 순서 유지). 닫힌 곳은 뒤로 보내되 빼지는 않는다."""
+    def _order_open(items: list[dict], now, keep_order: bool = False) -> list[dict]:
+        """지금 연 곳을 앞으로(같은 무리 안에서는 거리 순서 유지). 닫힌 곳은 뒤로 보내되 빼지는 않는다.
+        keep_order=True면 순서는 그대로 두고 open_now만 붙인다."""
         if now is None:
             return items
         for it in items:
             it["open_now"] = open_now(it.get("hours"), now)
+        if keep_order:
+            return items
         rank = {True: 0, None: 1, False: 2}
         return sorted(items, key=lambda it: rank[it["open_now"]])
 

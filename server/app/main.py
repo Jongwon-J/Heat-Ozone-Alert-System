@@ -102,7 +102,7 @@ def tomorrow():
 class NearestReq(BaseModel):
     lat: float = Field(ge=33, le=39)
     lon: float = Field(ge=124, le=132)
-    mode: Literal["walk", "moto", "car"] = "walk"
+    mode: Literal["walk", "car"] = "walk"
     indoor_only: bool = False
     kinds: Optional[list[str]] = None
 
@@ -167,7 +167,7 @@ class EventsReq(BaseModel):
     gu: str
     forecast_gu: Optional[str] = None
     device_id: Optional[str] = None
-    mode: Literal["walk", "moto", "car"] = "walk"
+    mode: Literal["walk", "car"] = "walk"
     lat: Optional[float] = Field(None, ge=33, le=39)
     lon: Optional[float] = Field(None, ge=124, le=132)
 
@@ -193,7 +193,7 @@ class DeviceReq(BaseModel):
     forecast_gu: Optional[str] = None
     alerts: bool = True
     forecast: bool = True
-    mode: Literal["walk", "moto", "car"] = "walk"
+    mode: Literal["walk", "car"] = "walk"
     share_location: bool = False
     lat: Optional[float] = Field(None, ge=33, le=39)
     lon: Optional[float] = Field(None, ge=124, le=132)

@@ -237,7 +237,7 @@ class Service:
             near = None
             cell = self.devices.cell(dev_id)
             if cell:
-                near = self.shelters.first_indoor(int(cell[1:]), d.get("mode", "walk"), now)
+                near = self.shelters.first_indoor(int(cell[1:]), "car" if d.get("mode") == "car" else "walk", now)
             for ev in self.events(d["gu"], near, d.get("forecast_gu")):
                 if ev["kind"] == "forecast" and not d.get("forecast", True):
                     continue

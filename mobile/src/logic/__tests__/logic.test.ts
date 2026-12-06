@@ -25,7 +25,8 @@ describe('상태 문구', () => {
 describe('이동 시간', () => {
   it('도보는 분, 오토바이는 거리만, 자동차는 임시값', () => {
     expect(travelMain({ minutes: 6, distance_m: 480, provisional: false }, 'walk')).toEqual({ main: '도보 6분', provisional: false, distanceOnly: false });
-    expect(travelMain({ minutes: null, distance_m: 1234, provisional: true }, 'moto')).toEqual({ main: '도로 1.2km', provisional: false, distanceOnly: true });
+    expect(travelMain({ minutes: null, distance_m: 1234, provisional: true }, 'car')).toEqual({ main: '도로 1.2km', provisional: false, distanceOnly: true });
+    expect(travelMain({ minutes: 4, distance_m: 1300, provisional: true }, 'car').main).toBe('차 약 4분');
     expect(travelMain({ minutes: 3, distance_m: 900, provisional: true }, 'car').provisional).toBe(true);
     expect(travelMain({ minutes: null, distance_m: 300 }, 'walk', true).main).toBe('직선 300m');
   });
@@ -37,8 +38,7 @@ describe('이동 시간', () => {
     expect(hoursText(null)).toBe('운영시간 준비 중');
   });
   it('속도 출처 안내', () => {
-    expect(travelNote('moto', { m_per_min: null, provisional: true, source: 'x' })).toContain('거리만');
-    expect(travelNote('car', { m_per_min: 366.7, provisional: true, source: '서울시 2024 평일 평균 22.0km/h (보도 기준, 임시값)' })).toContain('대략');
+    expect(travelNote('car', { m_per_min: 366.7, provisional: true, source: '서울시 2024 평일 평균 22.0km/h (보도 기준, 임시값)' })).toContain('22km/h');
   });
   it('밤을 넘는 운영시간·쉼터 이름 띄어쓰기', () => {
     expect(hoursText({ days: '월,화,수,목,금,토,일', start: '08:00', end: '03:00' })).toBe('매일 08:00~다음날 03:00');
@@ -58,7 +58,7 @@ describe('길찾기 링크', () => {
   it('도보는 FOOT, 오토바이·자동차는 CAR, 출발지 없으면 생략', () => {
     const d = { lat: 37.5, lon: 127.0, name: '강서구청' };
     expect(routeLinks(d, { lat: 37.4, lon: 126.9 }, 'walk').kakaoApp).toBe('kakaomap://route?sp=37.4,126.9&ep=37.5,127&by=FOOT');
-    expect(routeLinks(d, null, 'moto').kakaoApp).toBe('kakaomap://route?ep=37.5,127&by=CAR');
+    expect(routeLinks(d, null, 'car').kakaoApp).toBe('kakaomap://route?ep=37.5,127&by=CAR');
     expect(routeLinks(d, null, 'walk').kakaoWeb).toBe(`https://map.kakao.com/link/to/${encodeURIComponent('강서구청')},37.5,127`);
     expect(routeLinks(d, null, 'car').naverApp).toContain('nmap://route/car?');
   });
