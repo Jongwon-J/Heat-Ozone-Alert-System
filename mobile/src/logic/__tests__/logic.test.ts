@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
 import { routeLinks } from '../deeplink';
 import { takeNew } from '../events';
-import { ago, clockOf, feelsLike, isAlertState, measuredAt } from '../status';
-import { distanceText, hoursText, travelMain, travelNote } from '../travel';
+import { ago, clockOf, demoDateText, feelsLike, isAlertState, measuredAt } from '../status';
+import { distanceText, hoursText, shelterName, travelMain, travelNote } from '../travel';
 import type { AppEvent } from '../../api/types';
 
 const ev = (id: string): AppEvent => ({ id, kind: 'issue', gu: '강서구', title: 't', body: 'b', at: '' });
@@ -38,7 +38,19 @@ describe('이동 시간', () => {
   });
   it('속도 출처 안내', () => {
     expect(travelNote('moto', { m_per_min: null, provisional: true, source: 'x' })).toContain('거리만');
-    expect(travelNote('car', { m_per_min: 366.7, provisional: true, source: '서울시 2024 평일 평균 22.0km/h (보도 기준, 임시값)' })).toContain('임시값');
+    expect(travelNote('car', { m_per_min: 366.7, provisional: true, source: '서울시 2024 평일 평균 22.0km/h (보도 기준, 임시값)' })).toContain('대략');
+  });
+  it('밤을 넘는 운영시간·쉼터 이름 띄어쓰기', () => {
+    expect(hoursText({ days: '월,화,수,목,금,토,일', start: '08:00', end: '03:00' })).toBe('매일 08:00~다음날 03:00');
+    expect(hoursText({ days: '월,화,수,목,금', start: '09:00', end: '18:00' })).toBe('평일 09:00~18:00');
+    expect(shelterName('강서구플랫폼노동자쉼터1호점')).toBe('강서구플랫폼노동자쉼터 1호점');
+  });
+});
+
+describe('데모 날짜 표기', () => {
+  it('요일 포함', () => {
+    expect(demoDateText('2024-06-14')).toBe('2024년 6월 14일(금)');
+    expect(demoDateText('2024-09-10')).toBe('2024년 9월 10일(화)');
   });
 });
 

@@ -26,12 +26,22 @@ export async function requestPermission(): Promise<boolean> {
   }
 }
 
+/** 권한을 다시 물을 수 있는지(‘다시 묻지 않음’이면 false → 휴대폰 설정으로 보냄) */
+export async function canAskLocation(): Promise<boolean> {
+  try {
+    const p = await Location.getForegroundPermissionsAsync();
+    return p.granted || p.canAskAgain;
+  } catch {
+    return true;
+  }
+}
+
 export async function locateOnce(ask: boolean): Promise<LocResult> {
   try {
     let p = await Location.getForegroundPermissionsAsync();
     if (!p.granted && ask && p.canAskAgain) p = await Location.requestForegroundPermissionsAsync();
     if (!p.granted) return { ok: false, reason: 'denied' };
-    // 실내·지하에서 응답이 오지 않을 수 있어 8초 제한, 그다음 10분 안의 마지막 위치(2차 리뷰 A5)
+    // 실내·지하에서 응답이 오지 않을 수 있어 8초 제한, 그다음 10분 안의 마지막 위치
     const pos =
       (await Promise.race([
         Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),

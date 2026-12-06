@@ -1,19 +1,19 @@
 /**
- * 라인 아이콘 한 세트(lucide, 선 두께 2). 이모지 아이콘은 쓰지 않는다.
- * 의미 대응(한 아이콘 = 한 뜻): Building2=쉼터, LocateFixed=내 위치, Navigation=길찾기, Bell=알림,
- * CircleCheck=안전, Thermometer=폭염, TriangleAlert=특보 없는 오존 위험, OctagonAlert=폭염+오존, CircleHelp=자료 없음
+ * 라인 아이콘 한 세트(lucide, 선 두께 2). 한 아이콘 = 한 뜻:
+ * Building2 쉼터, LocateFixed 내 위치, Navigation 길찾기, ExternalLink 다른 앱, Bell 알림, History 과거 자료 재생,
+ * CircleCheck 안전, Thermometer 폭염, TriangleAlert 오존 나쁨, OctagonAlert 폭염+오존, CircleHelp 자료 없음
  */
 import {
-  Bell, Building2, Car, Check, ChevronUp, Circle, ChevronDown, ChevronRight, CircleCheck, CircleHelp, Footprints, House, Info, LocateFixed, Map, MapPin,
-  Motorbike, Navigation, OctagonAlert, Play, RefreshCw, Settings, Square, Thermometer, TriangleAlert, WifiOff, X,
+  Bell, Building2, Car, Check, ChevronDown, ChevronRight, ChevronUp, Circle, CircleCheck, CircleHelp, ExternalLink, Footprints, History, House,
+  LocateFixed, Map, Motorbike, Navigation, OctagonAlert, Play, RefreshCw, Settings, Square, Thermometer, TriangleAlert, WifiOff, X,
 } from 'lucide-react-native';
 import React from 'react';
 import { Platform } from 'react-native';
 import { iconSize, iconStroke } from '../theme';
 
 const ICONS = {
-  Bell, Building2, Car, Check, ChevronUp, Circle, ChevronDown, ChevronRight, CircleCheck, CircleHelp, Footprints, House, Info, LocateFixed, Map, MapPin,
-  Motorbike, Navigation, OctagonAlert, Play, RefreshCw, Settings, Square, Thermometer, TriangleAlert, WifiOff, X,
+  Bell, Building2, Car, Check, ChevronDown, ChevronRight, ChevronUp, Circle, CircleCheck, CircleHelp, ExternalLink, Footprints, History, House,
+  LocateFixed, Map, Motorbike, Navigation, OctagonAlert, Play, RefreshCw, Settings, Square, Thermometer, TriangleAlert, WifiOff, X,
 };
 export type IconName = keyof typeof ICONS;
 

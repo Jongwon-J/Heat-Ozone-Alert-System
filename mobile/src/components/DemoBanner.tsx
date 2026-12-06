@@ -1,8 +1,8 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { clockOf } from '../logic/status';
+import { clockOf, demoDateText } from '../logic/status';
 import { useLive } from '../state/live';
-import { space, useTheme } from '../theme';
+import { iconSize, screenPad, space, useTheme } from '../theme';
 import { Icon } from './Icon';
 import { Txt } from './Txt';
 
@@ -11,15 +11,17 @@ export function DemoBanner() {
   const { meta } = useLive();
   const { c } = useTheme();
   if (!meta || meta.mode !== 'demo' || !meta.demo) return null;
-  const t = meta.demo.running ? ` · ${meta.demo.phase === 'prev_evening' ? '전날 ' : ''}${clockOf(meta.now)}` : ' · 시작 전';
+  const d = meta.demo;
+  const t = !d.running ? '재생 전' : d.phase === 'ended' ? '재생 끝' : `${d.phase === 'prev_evening' ? '전날 ' : ''}${clockOf(meta.now)}`;
+  const text = `데모 · ${demoDateText(d.date)} · ${t}`;
   return (
-    <View accessibilityRole="text" accessibilityLabel={`데모, ${meta.demo.label}${t}`} style={[styles.bar, { backgroundColor: c.banner }]}>
-      <Icon name="Play" color={c.onBanner} size={18} />
-      <Txt v="label" color={c.onBanner}>{`${meta.demo.label}${t}`}</Txt>
+    <View accessibilityRole="text" accessibilityLabel={`과거 자료 재생 데모, ${demoDateText(d.date)}, ${t}`} style={[styles.bar, { backgroundColor: c.banner }]}>
+      <Icon name="History" color={c.onBanner} size={iconSize.sm} />
+      <Txt v="label" color={c.onBanner}>{text}</Txt>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: 20, paddingVertical: space.sm },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: screenPad, paddingVertical: space.sm },
 });

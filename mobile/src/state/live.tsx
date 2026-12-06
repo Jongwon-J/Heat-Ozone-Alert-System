@@ -3,8 +3,8 @@
  * - 데모: 3초마다 이벤트를 읽어 로컬 알림(Expo Go에서도 동작, 결정대기 11번). 서버는 데모 중 원격 푸시를 보내지 않음.
  * - 실서비스: 서버가 원격 푸시를 보내고, 앱은 열려 있을 때 60초마다 놓친 알림만 확인
  * - 이벤트 id로 중복 표시 방지(서버 id는 세션·구·날짜·시각·종류로 고정)
- * - 기기 등록은 성공할 때까지(연결이 돌아오면) 다시 시도, 푸시 토큰이 바뀌면 다시 등록(1차 리뷰 A3)
- * - 메타는 저장해 두어 오프라인이어도 데모 띠가 사라지지 않게(1차 리뷰 A11)
+ * - 기기 등록은 성공할 때까지(연결이 돌아오면) 다시 시도, 푸시 토큰이 바뀌면 다시 등록
+ * - 메타는 저장해 두어 오프라인이어도 데모 띠가 사라지지 않게
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
@@ -135,7 +135,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     })();
   }, [ready, s.gu, s.alerts, s.forecast, s.shareLocation, s.deviceId, s.onboarded, s.travelMode, regTick, online]);
 
-  const demoRunning = !!meta?.demo?.running;
+  const demoRunning = !!meta?.demo?.running && meta.demo.phase !== 'ended';
   const interval = demoRunning ? 3000 : 60000;
 
   useEffect(() => {
@@ -152,7 +152,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
         const { fresh, seen: next } = takeNew(r.items, seen.current);
         seen.current = next;
         AsyncStorage.setItem(SEEN_KEY, JSON.stringify(next)).catch(() => {});
-        // 이 구의 첫 응답(앱을 켜거나 구를 바꾼 직후)은 90분 이내 이벤트만 알린다: 지난 발령·해제가 한꺼번에 울리지 않게(2차 리뷰 A6)
+        // 이 구의 첫 응답(앱을 켜거나 구를 바꾼 직후)은 90분 이내 이벤트만 알린다: 지난 발령·해제가 한꺼번에 울리지 않게
         const first = !seenGu.current.has(s.gu);
         seenGu.current.add(s.gu);
         const nowMs = Date.parse(r.now);
@@ -175,13 +175,23 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   }, [ready, s.gu, s.deviceId, s.alerts, s.forecast, s.shareLocation, s.travelMode, interval, demoRunning, refreshMeta]);
 
   const startDemo = useCallback(async (date?: string | null) => {
-    setMeta(await api.demoStart(s.demoSecondsPerHour, date ?? s.demoDate));
-    setBanner(null);
-  }, [s.demoSecondsPerHour, s.demoDate]);
+    try {
+      setMeta(await api.demoStart(s.demoSecondsPerHour, date ?? s.demoDate));
+      setBanner(null);
+    } catch (e) {
+      refreshMeta();
+      throw e;
+    }
+  }, [s.demoSecondsPerHour, s.demoDate, refreshMeta]);
   const stopDemo = useCallback(async () => {
-    setMeta(await api.demoStop());
-    setBanner(null);
-  }, []);
+    try {
+      setMeta(await api.demoStop());
+      setBanner(null);
+    } catch (e) {
+      refreshMeta();
+      throw e;
+    }
+  }, [refreshMeta]);
 
   const value = useMemo(
     () => ({ meta, online, tick, banner, dismissBanner: () => setBanner(null), startDemo, stopDemo, refreshMeta,
@@ -191,7 +201,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
-/** 앱이 완전히 꺼진 상태에서 알림을 눌러 켜졌을 때(cold start)도 쉼터로 보낸다(1차 리뷰 A4). 루트 레이아웃 안에서 쓴다. */
+/** 앱이 완전히 꺼진 상태에서 알림을 눌러 켜졌을 때(cold start)도 쉼터로 보낸다. 루트 레이아웃 안에서 쓴다. */
 export function useColdStartNotification() {
   const last = supported ? Notifications.useLastNotificationResponse() : null;
   useEffect(() => {

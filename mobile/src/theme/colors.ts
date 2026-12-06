@@ -64,8 +64,12 @@ export const neutral = {
   },
 } as const;
 
-/** 지도 채움: 안전 구가 흰 바탕에서 '빈 칸'처럼 보이지 않게 한 단계 진하게(1차 리뷰 C11) */
-export const mapFill = { light: { safe: '#A9D3B8', none: '#E3E6EA' }, dark: { safe: '#2E5A40', none: '#2A2E33' } } as const;
+/** 지도 채움: 안전 구가 흰 바탕에서 '빈 칸'처럼 보이지 않게 한 단계 진하게 */
+export const mapFill = {
+  light: { safe: '#A9D3B8', none: '#E3E6EA', hatch: '#FFFFFF' },
+  dark: { safe: '#2E5A40', none: '#2A2E33', hatch: '#000000' },
+} as const;
+export const hatchOpacity = 0.45;
 
 export type Neutral = { [K in keyof typeof neutral.light]: string };
 export type StatusPalette = { [K in StateKey]: { fg: string; solid: string; onSolid: string; tint: string } };

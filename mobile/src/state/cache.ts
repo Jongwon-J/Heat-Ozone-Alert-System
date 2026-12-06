@@ -6,7 +6,7 @@ export type Loaded<T> = { data: T | null; savedAt: number | null; loading: boole
 
 /**
  * key: 저장 이름(바뀌면 화면 값을 비우고 그 key의 저장값부터 보여 줌), signal: 바뀔 때마다 다시 불러옴.
- * 늦게 도착한 이전 요청(이전 key·이전 시각)은 버린다(2차 리뷰 A2).
+ * 늦게 도착한 이전 요청(이전 key·이전 시각)은 버린다.
  */
 export function useCachedFetch<T>(key: string | null, fetcher: () => Promise<T>, signal?: number): Loaded<T> {
   const [data, setData] = useState<T | null>(null);

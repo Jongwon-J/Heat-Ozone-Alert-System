@@ -7,6 +7,7 @@ import { Button } from '../../components/Button';
 import { GuPicker } from '../../components/GuPicker';
 import { Icon } from '../../components/Icon';
 import { Screen } from '../../components/Screen';
+import { ScreenTitle, Section } from '../../components/Section';
 import { Segmented } from '../../components/Segmented';
 import { Switch } from '../../components/Switch';
 import { Txt } from '../../components/Txt';
@@ -14,7 +15,9 @@ import { useLive } from '../../state/live';
 import { locateOnce } from '../../state/location';
 import { askNotification, supported } from '../../state/notifications';
 import { useSettings } from '../../state/settings';
-import { radius, space, touch, useTheme } from '../../theme';
+import { radius, space, stroke, touch, type as T, useTheme } from '../../theme';
+import { demoDateText } from '../../logic/status';
+import { TRAVEL_ITEMS } from '../../logic/travel';
 
 export default function SettingsScreen() {
   const { s, update } = useSettings();
@@ -45,9 +48,9 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
-      <Txt v="title" accessibilityRole="header">설정</Txt>
+      <ScreenTitle title="설정" />
 
-      <Section title="내 구">
+      <Section title="내 구" first>
         <Pressable accessibilityRole="button" accessibilityLabel={`내 구 ${s.gu ?? '없음'}, 바꾸기`} onPress={() => setPicker(true)} style={[styles.row, { borderBottomColor: c.line }]}>
           <Txt v="bodyLg" style={{ flex: 1 }}>{s.gu ?? '고르지 않음'}</Txt>
           <Icon name="ChevronRight" color={c.textSub} />
@@ -55,31 +58,32 @@ export default function SettingsScreen() {
       </Section>
 
       <Section title="주로 쓰는 이동 수단">
-        <Segmented label="주로 쓰는 이동 수단" value={s.travelMode} onChange={(m) => update({ travelMode: m })}
-          items={[{ key: 'walk', label: '도보', icon: 'Footprints' }, { key: 'moto', label: '오토바이', icon: 'Motorbike' }, { key: 'car', label: '자동차', icon: 'Car' }]} />
+        <Segmented label="주로 쓰는 이동 수단" value={s.travelMode} onChange={(m) => update({ travelMode: m })} items={TRAVEL_ITEMS} />
       </Section>
 
       <Section title="알림">
         {supported && notifPerm === 'denied' ? (
           <View style={[styles.warn, { borderColor: c.lineStrong }]}>
-            <Txt>휴대폰 설정에서 이 앱의 알림이 꺼져 있어요. 켜야 경보를 받을 수 있어요.</Txt>
+            <Txt>휴대폰 설정에서 이 앱 알림이 꺼져 있어 경보가 오지 않아요</Txt>
             <Button kind="secondary" label="휴대폰 설정 열기" onPress={() => Linking.openSettings()} />
           </View>
         ) : null}
         {supported && notifPerm === 'granted' && !remotePush ? (
-          <Txt tone="sub">이 기기에서는 앱이 열려 있을 때만 알림을 받을 수 있어요(Expo Go 제한).</Txt>
+          <Txt tone="sub">이 기기에선 앱이 열려 있을 때만 알림이 와요(Expo Go 제한)</Txt>
         ) : null}
-        <SwitchRow label="오존 나쁨 알림" sub="내 구 오존이 나빠지면 하루 최대 2번, 내려가면 한 번 알려 드려요" value={s.alerts} onChange={(v) => setAlerts('alerts', v)} />
-        <SwitchRow label="전날 저녁 예보" sub="매일 저녁 7시, 내일 오존이 나쁠 수 있으면 공식 예보로 알려 드려요" value={s.forecast} onChange={(v) => setAlerts('forecast', v)} />
-        <SwitchRow label="알림에 가까운 쉼터 넣기" sub="대략적인 위치(100m 단위)를 3시간만 쓰고 저장하지 않아요" value={s.shareLocation} onChange={setShare} />
-        {!supported ? <Txt tone="sub">이 기기(웹)에서는 휴대폰 알림 대신 앱 안 배너로 보여 드려요.</Txt> : null}
+        <SwitchRow label="오존 나쁨 알림" sub="내 구 오존이 나빠지면 하루 2번까지, 다시 괜찮아지면 한 번 알림이 와요" value={s.alerts} onChange={(v) => setAlerts('alerts', v)} />
+        <SwitchRow label="내일 예보 알림" sub="매일 저녁 7시, 내일 오존이 나쁠 것 같으면 알림이 와요" value={s.forecast} onChange={(v) => setAlerts('forecast', v)} />
+        <SwitchRow label="알림에 가까운 쉼터 넣기" sub="알림에 가장 가까운 쉼터가 같이 와요, 위치는 100m 단위로 3시간만 써요" value={s.shareLocation} onChange={setShare} />
+        {!supported ? <Txt tone="sub">웹에서는 알림이 앱 화면 위에 떠요</Txt> : null}
       </Section>
 
       <Section title="자료와 한계">
-        <Txt tone="sub">오존: 에어코리아 구별 도시대기측정소 1시간값. 실시간 자료는 확정 전 자료라 나중에 바뀔 수 있어요.</Txt>
-        <Txt tone="sub">폭염 특보·예보: 기상청. 내일 예보는 에어코리아 대기질 예보와 기상청 단기예보만 써요(자체 예측 없음).</Txt>
-        <Txt tone="sub">쉼터: 서울시 무더위쉼터·이동노동자 쉼터 1,045곳. 편의점 동행쉼터·이륜차 정비센터는 준비 중이에요.</Txt>
-        <Txt tone="sub">이동 시간: 도보 분당 80m. 자동차는 서울 평균 통행속도로 계산한 임시값, 오토바이는 거리만 보여 드려요. 오토바이 길찾기는 자동차 경로로 열려요.</Txt>
+        <Txt tone="sub">오존: 에어코리아 구별 측정소 1시간값. 실시간 값은 확정 전이라 나중에 바뀔 수 있어요.</Txt>
+        <Txt tone="sub">폭염 특보·예보: 기상청. 폭염 특보가 없는 날에도 오존은 나쁠 수 있어요.</Txt>
+        <Txt tone="sub">내일 예보: 에어코리아 대기질 예보와 기상청 단기예보만 써요(자체 예측 없음).</Txt>
+        <Txt tone="sub">쉼터: 서울시 무더위 쉼터·이동노동자 쉼터 1,045곳. 편의점 동행쉼터·이륜차 정비센터는 준비 중이에요. 운영시간은 공휴일을 반영하지 못해요.</Txt>
+        <Txt tone="sub">이동 시간: 도보는 분당 80m, 자동차는 서울 평균 통행속도로 잰 대략값이에요. 오토바이는 공식 속도 자료가 없어 거리만 나오고, 길찾기는 자동차 경로로 열려요.</Txt>
+        <Txt tone="sub">위치: 쉼터를 찾을 때만 쓰고 저장하지 않아요.</Txt>
         <Button kind="secondary" label="처음 안내 다시 보기" onPress={() => { update({ onboarded: false }); router.replace('/onboarding'); }} />
       </Section>
 
@@ -90,7 +94,7 @@ export default function SettingsScreen() {
       {dev || demo?.running ? (
         <>
       <Section title="데모(과거 자료 재생)">
-        <Txt tone="sub">{demo ? '과거 하루(전날 저녁 19시 → 당일 9시 반~19시 반)를 빠르게 재생해요. 재생 중에는 화면 위에 표시돼요.' : '서버가 실제 자료 모드라 데모를 쓸 수 없어요.'}</Txt>
+        <Txt tone="sub">{demo ? '과거 하루를 전날 저녁 7시부터 다음날 저녁까지 빠르게 재생해요. 재생 중엔 화면 맨 위에 표시돼요.' : '서버가 실제 자료 모드라 데모를 쓸 수 없어요'}</Txt>
         {demo ? (
           <>
             {(demo.dates ?? []).length > 1 ? (
@@ -99,10 +103,10 @@ export default function SettingsScreen() {
                   const on = (s.demoDate ?? demo.date) === d.date;
                   return (
                     <Pressable key={d.date} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => update({ demoDate: d.date })}
-                      style={[styles.dateRow, { borderColor: on ? c.text : c.line, borderWidth: on ? 2 : 1 }]}>
+                      style={[styles.dateRow, { borderColor: on ? c.text : c.lineStrong, borderWidth: on ? stroke.focus : stroke.control }]}>
                       <Icon name={on ? 'CircleCheck' : 'Circle'} color={on ? c.text : c.textSub} size={20} />
                       <View style={{ flex: 1 }}>
-                        <Txt v="label">{d.date}</Txt>
+                        <Txt v="label">{demoDateText(d.date)}</Txt>
                         <Txt tone="sub">{d.title}</Txt>
                       </View>
                     </Pressable>
@@ -124,6 +128,8 @@ export default function SettingsScreen() {
                     await startDemo(s.demoDate ?? demo.date);
                     router.push('/');
                   }
+                } catch (e) {
+                  Alert.alert(demo.running ? '데모를 멈추지 못했어요' : '데모를 시작하지 못했어요', e instanceof Error ? e.message : undefined);
                 } finally {
                   setBusy(false);
                 }
@@ -156,14 +162,6 @@ export default function SettingsScreen() {
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <View style={{ gap: space.sm, marginTop: space.sm }}>
-      <Txt v="label" tone="sub" accessibilityRole="header">{title}</Txt>
-      {children}
-    </View>
-  );
-}
 
 function SwitchRow({ label, sub, value, onChange }: { label: string; sub: string; value: boolean; onChange: (v: boolean) => void }) {
   const { c } = useTheme();
@@ -179,8 +177,8 @@ function SwitchRow({ label, sub, value, onChange }: { label: string; sub: string
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touch + 8, paddingVertical: space.sm, borderBottomWidth: 1 },
-  warn: { borderWidth: 1.5, borderRadius: radius, padding: space.md, gap: space.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touch, paddingVertical: space.sm, borderBottomWidth: stroke.divider },
+  warn: { borderWidth: stroke.control, borderRadius: radius, padding: space.md, gap: space.sm },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderRadius: radius, padding: space.md, minHeight: touch },
-  input: { minHeight: touch, borderWidth: 1.5, borderRadius: radius, paddingHorizontal: space.md, fontSize: 16 },
+  input: { minHeight: touch, borderWidth: stroke.control, borderRadius: radius, paddingHorizontal: space.md, ...T.body },
 });

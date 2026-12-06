@@ -39,3 +39,11 @@ export function clockOf(iso: string): string {
   const m = iso.match(/T(\d{2}):(\d{2})/);
   return m ? `${m[1]}:${m[2]}` : '';
 }
+
+const WD = ['일', '월', '화', '수', '목', '금', '토'];
+/** '2024-06-14' → '2024년 6월 14일(금)' */
+export function demoDateText(d: string): string {
+  const [y, m, day] = d.split('-').map(Number);
+  const w = new Date(Date.UTC(y, m - 1, day)).getUTCDay();
+  return `${y}년 ${m}월 ${day}일(${WD[w]})`;
+}

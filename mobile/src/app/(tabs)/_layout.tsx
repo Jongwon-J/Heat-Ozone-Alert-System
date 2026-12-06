@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 import { Icon, IconName } from '../../components/Icon';
 import { useLive } from '../../state/live';
 import { useSettings } from '../../state/settings';
-import { neutral, type as T, useTheme } from '../../theme';
+import { iconSize, neutral, space, type as T, useTheme } from '../../theme';
 
 const TAB: { name: string; title: string; icon: IconName }[] = [
   { name: 'index', title: '홈', icon: 'House' },
@@ -13,7 +13,7 @@ const TAB: { name: string; title: string; icon: IconName }[] = [
   { name: 'settings', title: '설정', icon: 'Settings' },
 ];
 
-/** 하단 탭 4개, 위치 고정. 홈이 경보 화면이면 탭바도 같은 어두운 팔레트(1차 리뷰 C1). */
+/** 하단 탭 4개, 위치 고정. 홈이 경보 화면이면 탭바도 같은 어두운 팔레트. */
 export default function TabsLayout() {
   const { ready, s } = useSettings();
   const { homeAlert } = useLive();
@@ -28,8 +28,9 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: c.text,
         tabBarInactiveTintColor: c.textSub,
-        tabBarStyle: { backgroundColor: c.bg, borderTopColor: c.line, minHeight: 72, height: undefined, paddingTop: 0, paddingBottom: 10 },
-        tabBarItemStyle: { minHeight: 60 },
+        tabBarStyle: { backgroundColor: c.bg, borderTopColor: c.line, minHeight: 72, height: undefined, paddingTop: 0, paddingBottom: space.sm },
+        tabBarItemStyle: { minHeight: 64, paddingTop: space.sm },
+        tabBarIconStyle: { height: iconSize.md },
       }}
     >
       {TAB.map((t) => (
@@ -39,14 +40,15 @@ export default function TabsLayout() {
           options={{
             title: t.title,
             tabBarAccessibilityLabel: t.title,
-            // 선택한 탭은 색 말고도 위쪽 막대 + 굵은 글자로 구분(2차 리뷰 C4)
+            // 선택한 탭은 색 말고도 위쪽 막대 + 굵은 글자로 구분. 막대는 절대 위치라 아이콘·글자 자리를 밀지 않는다.
             tabBarIcon: ({ color, focused }) => (
-              <View style={{ borderTopWidth: 3, borderTopColor: focused ? c.text : 'transparent', paddingTop: 6, paddingHorizontal: 12 }}>
+              <View style={{ alignItems: 'center' }}>
+                <View style={{ position: 'absolute', top: -space.sm, width: 32, height: 3, borderRadius: 2, backgroundColor: focused ? c.text : 'transparent' }} />
                 <Icon name={t.icon} color={String(color)} />
               </View>
             ),
             tabBarLabel: ({ color, focused }) => (
-              <Text maxFontSizeMultiplier={1.3} style={{ color: String(color), fontSize: T.label.fontSize, fontWeight: focused ? '800' : '500' }}>{t.title}</Text>
+              <Text maxFontSizeMultiplier={1.3} style={{ color: String(color), fontSize: T.label.fontSize, lineHeight: T.label.lineHeight, marginTop: space.xs, fontWeight: focused ? T.label.fontWeight : '500' }}>{t.title}</Text>
             ),
           }}
         />

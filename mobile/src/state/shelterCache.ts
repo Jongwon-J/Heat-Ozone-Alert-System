@@ -1,4 +1,4 @@
-/** 오프라인용 쉼터 목록(공개 시설 정보 1,045곳). 하루 한 번 받아 저장하고, 연결이 없으면 직선거리로 정렬해 쓴다(1차 리뷰 B9). */
+/** 오프라인용 쉼터 목록(공개 시설 정보 1,045곳). 하루 한 번 받아 저장하고, 연결이 없으면 직선거리로 정렬해 쓴다. */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '../api/endpoints';
 import type { Shelter } from '../api/types';

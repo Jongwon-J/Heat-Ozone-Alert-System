@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import { radius, space, touch, useTheme } from '../theme';
+import { radius, space, touch, useTheme, stroke } from '../theme';
 import { Icon } from './Icon';
 import { Txt } from './Txt';
 
@@ -27,5 +27,5 @@ export function Toggle({ label, on, onPress, pending }: { label: string; on: boo
 }
 
 const styles = StyleSheet.create({
-  chip: { minHeight: touch, flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md, borderRadius: radius, borderWidth: 1.5 },
+  chip: { minHeight: touch, flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md, borderRadius: radius, borderWidth: stroke.control },
 });

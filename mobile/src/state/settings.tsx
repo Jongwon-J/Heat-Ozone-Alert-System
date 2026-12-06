@@ -13,7 +13,7 @@ export type Settings = {
   apiUrl: string | null;
   deviceId: string;
   demoSecondsPerHour: number;
-  travelMode: TravelMode;      // 주로 쓰는 이동 수단(쉼터 화면·알림 시간 계산에 기억, 1차 리뷰 B6)
+  travelMode: TravelMode;      // 주로 쓰는 이동 수단
   demoDate: string | null;
 };
 
