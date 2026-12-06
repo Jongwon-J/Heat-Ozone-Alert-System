@@ -6,12 +6,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LiveProvider, useColdStartNotification } from '../state/live';
 import { PlaceProvider } from '../state/place';
 import { SettingsProvider } from '../state/settings';
-import { FONT_FILES, ThemeScope } from '../theme';
+import { FONT_FILES, neutral, ThemeScope } from '../theme';
 
-function Nav() {
+function Nav({ fonts }: { fonts: boolean }) {
   useColdStartNotification();
+  // 처리방침·라이선스·개발자 메뉴 머리글: 흰 바탕 + 본문과 같은 글꼴
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={{ headerShown: false, headerShadowVisible: false, headerTintColor: neutral.text,
+      headerStyle: { backgroundColor: neutral.card }, headerTitleStyle: fonts ? { fontFamily: 'Pretendard-SemiBold', fontSize: 17 } : { fontWeight: '600', fontSize: 17 } }}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="onboarding" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
     </Stack>
@@ -34,7 +36,7 @@ export default function Root() {
           <PlaceProvider>
             <LiveProvider>
               <StatusBar style="dark" />
-              <Nav />
+              <Nav fonts={!!loaded && !error} />
             </LiveProvider>
           </PlaceProvider>
         </SettingsProvider>

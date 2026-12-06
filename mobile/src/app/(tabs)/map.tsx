@@ -104,7 +104,7 @@ export default function MapScreen() {
       polys: GUS.map((x) => {
         const k = layerKey(byGu[x.gu], layer, warn);
         return { gu: x.gu, rings: x.rings, c: x.c, fill: mapFill[k], icon: k, iconColor: pal[k].fg, selected: x.gu === sel };
-      }).filter((p) => !sel || !pin || p.gu === sel),
+      }).filter(() => !pin),      // 경로를 볼 때는 구 색을 빼서 길과 지도 글자가 잘 보이게
       pins: shelters.map((x) => ({ id: x.id, lat: x.lat, lon: x.lon, closed: x.open_now === false, selected: pin?.id === x.id,
         hi: pin?.id === x.id, label: pin?.id === x.id ? shelterName(x.name) : undefined })),
       pad: sel ? [24, 24, sheetH + 24, 24] : [24, 16, 96, 16],

@@ -261,12 +261,13 @@ function Row({ it, mode, origin, straight, hideTime, same }: {
   return (
     <Card style={styles.row}>
       <View accessible accessibilityLabel={`${shelterName(it.name)}${closed ? ', 지금 닫힘' : ''}${hideTime ? '' : `, ${t.main}${dist ? ` ${dist}` : ''}`}${same ? ', 같은 건물에 다른 쉼터 있음' : ''}, ${meta}, ${hoursText(it.hours)}`}
-        style={[styles.rowTop, closed && { opacity: 0.55 }]}>
+        style={styles.rowTop}>
+        {/* 닫힌 곳: 이름·시간을 회색으로(배지는 읽히게 흐리지 않음) */}
         <View style={{ flex: 1, gap: 4 }}>
-          <Txt v="bodyStrong" numberOfLines={2}>{shelterName(it.name)}</Txt>
+          <Txt v="bodyStrong" numberOfLines={2} color={closed ? c.textSub : undefined}>{shelterName(it.name)}</Txt>
           {closed || same ? (
             <View style={styles.badges}>
-              {closed ? <Badge label="닫힘" /> : null}
+              {closed ? <Badge label="닫힘" color={c.text} bg={c.surface} /> : null}
               {same ? <Badge label="같은 건물" color={c.accent} bg={c.accentSoft} /> : null}
             </View>
           ) : null}
@@ -274,7 +275,7 @@ function Row({ it, mode, origin, straight, hideTime, same }: {
         </View>
         {!hideTime ? (
           <View style={styles.time}>
-            <Txt v="heading" style={{ textAlign: 'right' }}>{t.main}</Txt>
+            <Txt v="heading" color={closed ? c.textSub : undefined} style={{ textAlign: 'right' }}>{t.main}</Txt>
             {dist ? <Txt tone="sub">{dist}</Txt> : null}
           </View>
         ) : null}
