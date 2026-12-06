@@ -67,6 +67,8 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   const token = useRef<string | null>(null);
   const registeredSig = useRef<string | null>(null);
   const active = useRef(true);
+  const seenGu = useRef<Set<string>>(new Set());    // 이 실행에서 이벤트를 한 번이라도 받은 구
+  const regBusy = useRef(false);
 
   const refreshNotifPerm = useCallback(async () => {
     setNotifPerm(await notificationPermission().catch(() => 'undetermined' as Perm));
@@ -110,23 +112,28 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
 
   // 기기 등록(구·알림 설정·이동 수단·위치 공유). 같은 내용으로 성공했으면 다시 보내지 않고, 실패하면 연결이 돌아올 때 재시도.
   useEffect(() => {
-    if (!ready || !s.gu || !s.onboarded || !online) return;
+    if (!ready || !s.gu || !s.onboarded || !online || regBusy.current) return;
     (async () => {
+      regBusy.current = true;
       token.current = token.current ?? (await pushToken());
       setRemotePush(!!token.current);
       const pos = s.shareLocation ? lastPosition() : null;
       const body = { device_id: s.deviceId, push_token: token.current, gu: s.gu!, alerts: s.alerts, forecast: s.forecast,
         share_location: s.shareLocation && !!pos, mode: s.travelMode, ...(pos ?? {}) };
       const sig = JSON.stringify({ ...body, lat: undefined, lon: undefined, r: regTick });
-      if (sig === registeredSig.current) return;
       try {
+        if (sig === registeredSig.current) return;
         await api.register(body);
         registeredSig.current = sig;
-      } catch {
-        registeredSig.current = null;
+      } catch (e) {
+        // 4xx(요청 자체가 틀림)는 같은 내용으로 다시 보내지 않는다. 연결 문제면 다음 연결 때 재시도.
+        const st = (e as { status?: number }).status;
+        registeredSig.current = st && st < 500 ? sig : null;
+      } finally {
+        regBusy.current = false;
       }
     })();
-  }, [ready, s.gu, s.alerts, s.forecast, s.shareLocation, s.deviceId, s.onboarded, s.travelMode, regTick, online, tick]);
+  }, [ready, s.gu, s.alerts, s.forecast, s.shareLocation, s.deviceId, s.onboarded, s.travelMode, regTick, online]);
 
   const demoRunning = !!meta?.demo?.running;
   const interval = demoRunning ? 3000 : 60000;
@@ -145,7 +152,12 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
         const { fresh, seen: next } = takeNew(r.items, seen.current);
         seen.current = next;
         AsyncStorage.setItem(SEEN_KEY, JSON.stringify(next)).catch(() => {});
-        const wanted = fresh.filter((e) => (e.kind === 'forecast' ? s.forecast : s.alerts));
+        // 이 구의 첫 응답(앱을 켜거나 구를 바꾼 직후)은 90분 이내 이벤트만 알린다: 지난 발령·해제가 한꺼번에 울리지 않게(2차 리뷰 A6)
+        const first = !seenGu.current.has(s.gu);
+        seenGu.current.add(s.gu);
+        const nowMs = Date.parse(r.now);
+        const recent = (e: AppEvent) => !first || e.kind === 'forecast' || nowMs - Date.parse(e.at) <= 90 * 60 * 1000;
+        const wanted = fresh.filter((e) => (e.kind === 'forecast' ? s.forecast : s.alerts) && recent(e));
         const last = wanted[wanted.length - 1];
         if (last) {
           setBanner(last);

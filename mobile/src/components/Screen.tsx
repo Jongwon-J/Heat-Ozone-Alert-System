@@ -16,7 +16,7 @@ function OfflineBand() {
   return (
     <View accessibilityLiveRegion="polite" style={[styles.offline, { backgroundColor: c.surface, borderBottomColor: c.line }]}>
       <Icon name="WifiOff" color={c.textSub} size={20} />
-      <Txt tone="sub">연결 끊김 · 마지막으로 받은 정보예요</Txt>
+      <Txt tone="sub">인터넷이 끊겼어요</Txt>
     </View>
   );
 }

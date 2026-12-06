@@ -16,7 +16,7 @@ export function Toggle({ label, on, onPress, pending }: { label: string; on: boo
       onPress={onPress}
       style={({ pressed }) => [
         styles.chip,
-        { borderColor: on ? c.accent : c.line, backgroundColor: on ? c.accent : 'transparent', opacity: pressed ? 0.8 : 1 },
+        { borderColor: on ? c.accent : c.lineStrong, backgroundColor: on ? c.accent : 'transparent', opacity: pressed ? 0.8 : 1 },
         pending && { borderStyle: 'dashed' },
       ]}
     >

@@ -23,7 +23,7 @@ import { useSettings } from '../../state/settings';
 import { filterShelters, loadAllShelters, nearestOffline } from '../../state/shelterCache';
 import { space, touch, useTheme } from '../../theme';
 
-type Phase = 'locating' | 'loading' | 'ready' | 'denied' | 'offline' | 'error';
+type Phase = 'locating' | 'loading' | 'ready' | 'denied' | 'byGu' | 'offline' | 'error';
 type Opts = { relocate?: boolean; m?: TravelMode; indoor?: boolean; worker?: boolean };
 
 export default function Shelters() {
@@ -40,19 +40,23 @@ export default function Shelters() {
   const [listGu, setListGu] = useState<string | null>(params.gu ?? s.gu);
   const [picker, setPicker] = useState(false);
   const [pos, setPos] = useState<{ lat: number; lon: number } | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const seq = useRef(0);          // 늦게 온 이전 응답 무시(2차 리뷰 A4)
 
   // 최신 값으로 불러오기(화면 재진입 때 예전 조건을 쓰지 않게, 1차 리뷰 A7)
   const latest = useRef({ mode, indoorOnly, workerOnly, pos, listGu, phase });
   latest.current = { mode, indoorOnly, workerOnly, pos, listGu, phase };
 
   const loadGu = useCallback(async (gu: string | null, indoor: boolean, worker: boolean) => {
+    const my = ++seq.current;
+    setShowAll(false);
     if (!gu) return setList([]);
     try {
       const r = await api.byGu(gu);
-      setList(filterShelters(r.items, indoor, worker));
+      if (my === seq.current) setList(filterShelters(r.items, indoor, worker));
     } catch {
       const all = (await loadAllShelters()) ?? [];
-      setList(filterShelters(all.filter((x) => x.gu === gu), indoor, worker));
+      if (my === seq.current) setList(filterShelters(all.filter((x) => x.gu === gu), indoor, worker));
     }
   }, []);
 
@@ -62,11 +66,13 @@ export default function Shelters() {
     const indoor = o.indoor ?? L.indoorOnly;
     const worker = o.worker ?? L.workerOnly;
     // 위치를 거부한 상태에서는 다시 묻지 않는다(토글은 구 목록에 바로 적용, 1차 리뷰 A8)
-    if (L.phase === 'denied' && !o.relocate) return loadGu(L.listGu, indoor, worker);
+    if ((L.phase === 'denied' || L.phase === 'byGu') && !o.relocate) return loadGu(L.listGu, indoor, worker);
+    const my = ++seq.current;
     let p = o.relocate ? null : L.pos ?? lastPosition();
     if (!p) {
       setPhase('locating');
       const r = await locateOnce(!!o.relocate || L.phase !== 'denied');
+      if (my !== seq.current) return;
       if (!r.ok) {
         setPhase(r.reason === 'denied' ? 'denied' : 'error');
         return loadGu(L.listGu, indoor, worker);
@@ -77,10 +83,13 @@ export default function Shelters() {
     }
     setPhase('loading');
     try {
-      setRes(await api.nearest(p.lat, p.lon, m, indoor, worker ? ['mobile_worker'] : []));
+      const r = await api.nearest(p.lat, p.lon, m, indoor, worker ? ['mobile_worker'] : []);
+      if (my !== seq.current) return;
+      setRes(r);
       setPhase('ready');
     } catch {
       const all = await loadAllShelters();
+      if (my !== seq.current) return;
       if (all?.length) {
         setList(nearestOffline(filterShelters(all, indoor, worker), p));
         setPhase('offline');
@@ -88,28 +97,33 @@ export default function Shelters() {
     }
   }, [loadGu, reRegister, s.shareLocation]);
 
-  // 화면에 들어올 때마다 1회(백그라운드 위치 추적 없음). 알림으로 들어왔으면 '실내만'을 켜고 파라미터를 지운다.
-  useFocusEffect(
-    useCallback(() => {
-      if (banner?.kind === 'issue') dismissBanner();
-      if (params.from === 'alert') {
-        setIndoorOnly(true);
-        load({ indoor: true });
-        router.setParams({ from: undefined });
-      } else load();
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [params.from]),
-  );
-
-  // 지도에서 '이 구 쉼터 보기'로 들어온 경우
-  useEffect(() => {
-    if (params.gu) {
-      setListGu(params.gu);
-      setPhase('denied');
-      loadGu(params.gu, latest.current.indoorOnly, latest.current.workerOnly);
+  // 화면에 들어올 때 1회(백그라운드 위치 추적 없음). 파라미터는 ref로 한 번만 읽고 지운다(지우면서 효과가 다시 도는 것 방지, 2차 리뷰 A1·A4).
+  const paramsRef = useRef(params);
+  paramsRef.current = params;
+  const run = useCallback(() => {
+    const pr = paramsRef.current;
+    if (banner?.kind === 'issue') dismissBanner();
+    if (pr.gu) {
+      // 지도에서 '이 구 쉼터 보기'
+      setListGu(pr.gu);
+      setPhase('byGu');
+      latest.current.phase = 'byGu';
+      loadGu(pr.gu, latest.current.indoorOnly, latest.current.workerOnly);
       router.setParams({ gu: undefined });
-    }
-  }, [params.gu, loadGu]);
+    } else if (pr.from === 'alert') {
+      setIndoorOnly(true);
+      latest.current.indoorOnly = true;
+      if (latest.current.phase === 'byGu') latest.current.phase = 'locating';
+      load({ indoor: true });
+      router.setParams({ from: undefined });
+    } else load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [banner?.kind, loadGu, load]);
+  useFocusEffect(useCallback(() => run(), [])); // eslint-disable-line react-hooks/exhaustive-deps
+  // 이미 화면에 있는데 알림·지도로 다시 들어온 경우
+  useEffect(() => {
+    if (params.gu || params.from) run();
+  }, [params.gu, params.from]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const change = (o: { m?: TravelMode; indoor?: boolean; worker?: boolean }) => {
     if (o.m) update({ travelMode: o.m });
@@ -120,16 +134,19 @@ export default function Shelters() {
 
   const travelCfg = meta?.travel?.[mode] ?? res?.travel;
   const note = travelNote(mode, travelCfg);
-  const byGuMode = phase === 'denied' || phase === 'error';
+  const byGuMode = phase === 'denied' || phase === 'error' || phase === 'byGu';
+  const shown = showAll ? list : list.slice(0, 30);
 
   return (
     <Screen>
       <View style={styles.head}>
         <Txt v="title" accessibilityRole="header">가까운 쉼터</Txt>
-        <Pressable accessibilityRole="button" accessibilityLabel="내 위치 다시 찾기" onPress={() => load({ relocate: true })} style={[styles.locBtn, { borderColor: c.lineStrong }]}>
-          <Icon name="LocateFixed" color={c.text} size={20} />
-          <Txt v="label">내 위치</Txt>
-        </Pressable>
+        {phase !== 'denied' ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="내 위치 기준으로 다시 찾기" onPress={() => load({ relocate: true })} style={[styles.locBtn, { borderColor: c.lineStrong }]}>
+            <Icon name="LocateFixed" color={c.text} size={20} />
+            <Txt v="label">내 위치</Txt>
+          </Pressable>
+        ) : null}
       </View>
 
       {!byGuMode ? (
@@ -141,21 +158,25 @@ export default function Shelters() {
         <Toggle label="이동노동자 쉼터" on={workerOnly} onPress={() => change({ worker: !workerOnly })} />
       </View>
 
-      {phase === 'locating' || phase === 'loading' ? <Txt v="bodyLg" tone="sub">{phase === 'locating' ? '내 위치를 찾는 중…' : '가까운 쉼터를 찾는 중…'}</Txt> : null}
+      {phase === 'locating' || phase === 'loading' ? (
+        <Txt v="bodyLg" tone="sub" accessibilityLiveRegion="polite">{phase === 'locating' ? '내 위치를 찾는 중…' : res ? '목록을 새로 고치는 중…' : '가까운 쉼터를 찾는 중…'}</Txt>
+      ) : null}
 
       {byGuMode ? (
         <View style={{ gap: space.md }}>
           <Txt tone="sub">
-            {phase === 'denied' && !params.gu ? '위치 없이 구 목록으로 보여 드려요. 위치를 허용하면 가까운 순으로 바뀌어요.' : '가까운 순으로 찾지 못해 구 목록으로 보여 드려요.'}
+            {phase === 'byGu' ? '지금 열린 곳부터 보여 드려요.' : phase === 'denied' ? '위치 없이 구 목록으로, 지금 열린 곳부터 보여 드려요. 위치를 허용하면 가까운 순으로 바뀌어요.' : '내 위치를 찾지 못해 구 목록으로 보여 드려요.'}
           </Txt>
           <View style={styles.guRow}>
             <Txt v="heading" style={{ flex: 1 }}>{`${listGu ?? '구 미선택'} 쉼터 ${list.length}곳`}</Txt>
             <Button kind="secondary" label="다른 구" onPress={() => setPicker(true)} />
           </View>
-          {phase === 'denied' ? <Button kind="secondary" icon="LocateFixed" label="위치 허용하기" onPress={async () => { await requestPermission(); load({ relocate: true }); }} /> : null}
+          {phase === 'denied' ? <Button icon="LocateFixed" label="위치 허용하기" onPress={async () => { await requestPermission(); load({ relocate: true }); }} /> : null}
+          {phase === 'byGu' ? <Button kind="secondary" icon="LocateFixed" label="내 주변으로 돌아가기" onPress={() => { latest.current.phase = 'locating'; load({ relocate: true }); }} /> : null}
           <View>
-            {list.slice(0, 30).map((it, i) => <Row key={it.id} rank={i + 1} it={it} mode="walk" origin={null} hideTime />)}
+            {shown.map((it, i) => <Row key={it.id} rank={i + 1} it={it} mode="walk" origin={null} hideTime />)}
           </View>
+          {list.length > shown.length ? <Button kind="secondary" label={`나머지 ${list.length - shown.length}곳 더 보기`} onPress={() => setShowAll(true)} /> : null}
         </View>
       ) : null}
 
@@ -166,11 +187,11 @@ export default function Shelters() {
         </View>
       ) : null}
 
-      {phase === 'ready' && res ? (
+      {(phase === 'ready' || phase === 'loading') && res ? (
         <View>
           {res.approximate_cell ? <Txt tone="sub">지금 위치 바로 옆에 길 정보가 없어 가까운 길 기준으로 계산했어요.</Txt> : null}
           {res.fallback_straight ? <Txt tone="sub">조건에 맞는 쉼터가 가까이에 없어 직선거리로 보여 드려요.</Txt> : null}
-          {res.items.length === 0 ? <Txt v="bodyLg">조건에 맞는 쉼터가 없어요. 위 선택을 줄여 보세요.</Txt> : null}
+          {res.items.length === 0 ? <Txt v="bodyLg" accessibilityLiveRegion="polite">조건에 맞는 쉼터가 없어요. 위 선택을 줄여 보세요.</Txt> : null}
           {res.items.map((it, i) => <Row key={it.id} rank={i + 1} it={it} mode={mode} origin={pos} straight={res.fallback_straight} primary={i === 0} />)}
         </View>
       ) : null}
@@ -192,15 +213,17 @@ function Row({ rank, it, mode, origin, straight, hideTime, primary }: { rank: nu
   const t = travelMain(it, mode, straight);
   const closed = it.open_now === false;
   const meta = [openText(it.open_now), indoorText(it.indoor), it.kind_label].join(' · ');
+  const addr = it.address ? it.address.replace(/^서울특별시\s*/, '').replace(/\s*\(.*\)\s*$/, '') : null;
+  const timeA11y = hideTime ? '' : `, ${t.main}${t.provisional ? ' 임시값' : ''}`;
   return (
     <View style={[styles.row, { borderBottomColor: c.line }]}>
-      <View style={[styles.rowTop, closed && { opacity: 0.7 }]}>
+      <View accessible accessibilityLabel={`${rank}번 ${it.name}${timeA11y}, ${meta}, ${hoursText(it.hours)}, ${addr ?? '주소 준비 중'}`} style={[styles.rowTop, closed && { opacity: 0.7 }]}>
         <Txt tone="sub" style={styles.rank}>{rank}</Txt>
         <View style={{ flex: 1, gap: 2 }}>
           <Txt v="bodyStrong" numberOfLines={2}>{it.name}</Txt>
           <Txt tone={closed ? 'sub' : 'text'}>{meta}</Txt>
           <Txt tone="sub">{hoursText(it.hours)}</Txt>
-          {it.address ? <Txt tone="sub" numberOfLines={1}>{it.address.replace(/^서울특별시\s*/, '')}</Txt> : <Txt tone="sub">주소 준비 중</Txt>}
+          <Txt tone="sub" numberOfLines={2}>{addr ?? '주소 준비 중'}</Txt>
         </View>
         {!hideTime ? (
           <View style={styles.time}>
@@ -212,10 +235,10 @@ function Row({ rank, it, mode, origin, straight, hideTime, primary }: { rank: nu
       </View>
       <View style={styles.rowBtns}>
         <View style={{ flex: 1 }}>
-          <Button kind={primary ? 'primary' : 'secondary'} icon="Navigation" label="경로 보기"
-            a11yHint={`${it.name}까지 ${mode === 'walk' ? '도보' : '자동차'} 길찾기를 카카오맵으로 열어요`} onPress={() => openRoute(it, origin, mode)} />
+          <Button kind={primary ? 'primary' : 'secondary'} icon="Navigation" label="경로 보기" a11yLabel={`${it.name} 경로 보기`}
+            a11yHint={`${MODE_LABEL[mode]} 길찾기를 카카오맵으로 열어요`} onPress={() => openRoute(it, origin, mode)} />
         </View>
-        <Button kind="secondary" label="다른 앱" onPress={() => chooseRouteApp(it, origin, mode)} />
+        <Button kind="secondary" label="다른 지도 앱" a11yLabel={`${it.name}, 다른 지도 앱으로 길찾기`} onPress={() => chooseRouteApp(it, origin, mode)} />
       </View>
     </View>
   );
@@ -229,8 +252,7 @@ const styles = StyleSheet.create({
   row: { paddingVertical: space.lg, borderBottomWidth: 1, gap: space.md },
   rowTop: { flexDirection: 'row', gap: space.md },
   rank: { width: space.xl },
-  time: { alignItems: 'flex-end', maxWidth: 140 },
+  time: { alignItems: 'flex-end', maxWidth: 120 },
   rowBtns: { flexDirection: 'row', gap: space.sm, paddingLeft: space.xl + space.md },
 });
 
-export const _modeLabel = MODE_LABEL;

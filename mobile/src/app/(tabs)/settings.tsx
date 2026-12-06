@@ -1,7 +1,7 @@
 /** 설정: 내 구, 이동 수단, 알림(휴대폰 권한 상태 포함), 위치 공유, 자료 출처. 데모·서버 주소는 '발표·개발용'에 접어 둠. */
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { apiBase } from '../../api/client';
 import { Button } from '../../components/Button';
 import { GuPicker } from '../../components/GuPicker';
@@ -30,7 +30,10 @@ export default function SettingsScreen() {
     update({ shareLocation: v });
     if (v) {
       const r = await locateOnce(true);
-      if (!r.ok) update({ shareLocation: false });
+      if (!r.ok) {
+        update({ shareLocation: false });
+        Alert.alert('위치를 확인하지 못해 켜지 못했어요', r.reason === 'denied' ? '휴대폰 설정에서 위치 권한을 허용해 주세요.' : '잠시 뒤 다시 시도해 주세요.');
+      }
       else reRegister();
     }
   };
@@ -66,7 +69,7 @@ export default function SettingsScreen() {
         {supported && notifPerm === 'granted' && !remotePush ? (
           <Txt tone="sub">이 기기에서는 앱이 열려 있을 때만 알림을 받을 수 있어요(Expo Go 제한).</Txt>
         ) : null}
-        <SwitchRow label="오존 발령·해제" sub="내 구 오존이 높아지거나 내려가면 알려 드려요(하루 최대 2번)" value={s.alerts} onChange={(v) => setAlerts('alerts', v)} />
+        <SwitchRow label="오존 나쁨 알림" sub="내 구 오존이 나빠지면 하루 최대 2번, 내려가면 한 번 알려 드려요" value={s.alerts} onChange={(v) => setAlerts('alerts', v)} />
         <SwitchRow label="전날 저녁 예보" sub="매일 저녁 7시, 내일 오존이 나쁠 수 있으면 공식 예보로 알려 드려요" value={s.forecast} onChange={(v) => setAlerts('forecast', v)} />
         <SwitchRow label="알림에 가까운 쉼터 넣기" sub="대략적인 위치(100m 단위)를 3시간만 쓰고 저장하지 않아요" value={s.shareLocation} onChange={setShare} />
         {!supported ? <Txt tone="sub">이 기기(웹)에서는 휴대폰 알림 대신 앱 안 배너로 보여 드려요.</Txt> : null}

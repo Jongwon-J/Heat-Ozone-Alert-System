@@ -9,18 +9,22 @@ import { Txt } from './Txt';
 export function GuGrid({ value, onPick }: { value: string | null; onPick: (gu: string) => void }) {
   const { c } = useTheme();
   return (
-    <View style={styles.grid}>
+    <View accessibilityRole="radiogroup" accessibilityLabel="구 고르기" style={styles.grid}>
       {GU_LIST.map((g) => {
         const on = g === value;
         return (
           <Pressable
             key={g}
             accessibilityRole="radio"
-            accessibilityState={{ selected: on }}
+            accessibilityState={{ checked: on }}
+            accessibilityLabel={g}
             onPress={() => onPick(g)}
-            style={[styles.cell, { borderColor: on ? c.accent : c.line, backgroundColor: on ? c.accent : 'transparent' }]}
+            style={[styles.cell, { borderColor: on ? c.accent : c.lineStrong, backgroundColor: on ? c.accent : 'transparent' }]}
           >
-            <Txt v="label" color={on ? c.onAccent : c.text}>{g}</Txt>
+            <View style={styles.cellIn}>
+              {on ? <Icon name="Check" color={c.onAccent} size={18} /> : null}
+              <Txt v="label" color={on ? c.onAccent : c.text}>{g}</Txt>
+            </View>
           </Pressable>
         );
       })}
@@ -50,6 +54,7 @@ export function GuPicker({ visible, value, onClose, onPick }: { visible: boolean
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   cell: { minHeight: touch, width: '31.5%', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderRadius: radius },
+  cellIn: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: screenPad, borderBottomWidth: 1 },
   close: { width: touch, height: touch, alignItems: 'center', justifyContent: 'center' },
 });

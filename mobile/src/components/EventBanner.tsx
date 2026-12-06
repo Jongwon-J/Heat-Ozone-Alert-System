@@ -1,6 +1,6 @@
 import { router, usePathname } from 'expo-router';
-import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect } from 'react';
+import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 import { useLive } from '../state/live';
 import { useSettings } from '../state/settings';
 import { space, touch, useTheme } from '../theme';
@@ -16,9 +16,14 @@ export function EventBanner() {
   const { s: st } = useSettings();
   const path = usePathname();
   const { c, s } = useTheme();
+  // 새 알림은 스크린리더가 바로 읽게(2차 리뷰 A7)
+  useEffect(() => {
+    if (banner) AccessibilityInfo.announceForAccessibility(`${banner.title}. ${banner.body}`);
+  }, [banner?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!banner) return null;
   if (path.startsWith('/shelters')) return null;
   if (path === '/' && banner.kind === 'issue' && banner.gu === st.gu && homeAlert) return null;
+  if (path === '/map' && banner.kind === 'issue' && banner.gu === st.gu) return null;   // 지도 위 내 구 카드와 중복(2차 리뷰 C14)
   const tone = banner.kind === 'issue' ? s[banner.state === 'compound' ? 'compound' : 'blind'] : banner.kind === 'release' ? s.safe : s.unknown;
   const go = () => {
     dismissBanner();
@@ -26,7 +31,7 @@ export function EventBanner() {
     else router.push({ pathname: '/', params: banner.kind === 'forecast' ? { focus: 'tomorrow' } : {} });
   };
   return (
-    <View style={[styles.wrap, { borderBottomColor: c.line, backgroundColor: c.surface }]}>
+    <View accessibilityLiveRegion="assertive" style={[styles.wrap, { borderBottomColor: c.line, backgroundColor: c.surface }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${banner.title}. ${banner.body}`} onPress={go} style={styles.main}>
         <Icon name={banner.kind === 'issue' ? 'TriangleAlert' : banner.kind === 'release' ? 'CircleCheck' : 'Bell'} color={tone.fg} size={20} />
         <Txt v="label" numberOfLines={1} style={{ flex: 1 }}>{banner.title}</Txt>

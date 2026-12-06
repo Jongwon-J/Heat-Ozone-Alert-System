@@ -31,7 +31,13 @@ export async function locateOnce(ask: boolean): Promise<LocResult> {
     let p = await Location.getForegroundPermissionsAsync();
     if (!p.granted && ask && p.canAskAgain) p = await Location.requestForegroundPermissionsAsync();
     if (!p.granted) return { ok: false, reason: 'denied' };
-    const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    // 실내·지하에서 응답이 오지 않을 수 있어 8초 제한, 그다음 10분 안의 마지막 위치(2차 리뷰 A5)
+    const pos =
+      (await Promise.race([
+        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+        new Promise<null>((r) => setTimeout(() => r(null), 8000)),
+      ])) ?? (await Location.getLastKnownPositionAsync({ maxAge: 10 * 60 * 1000 }));
+    if (!pos) return { ok: false, reason: 'unavailable' };
     last = { lat: pos.coords.latitude, lon: pos.coords.longitude, t: Date.now() };
     return { ok: true, lat: last.lat, lon: last.lon };
   } catch {

@@ -29,7 +29,7 @@ export default function Onboarding() {
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: c.bg }]}>
       <View style={styles.top}>
-        <Txt tone="sub">{`${step + 1} / 3`}</Txt>
+        <Txt tone="sub" accessibilityLabel={`3단계 중 ${step + 1}단계`}>{`${step + 1} / 3`}</Txt>
         <Pressable accessibilityRole="button" accessibilityLabel="안내 건너뛰기" onPress={finish} style={styles.skip}>
           <Txt v="label">건너뛰기</Txt>
         </Pressable>
@@ -56,12 +56,13 @@ export default function Onboarding() {
           <>
             <Icon name="Bell" color={c.text} size={40} />
             <Txt v="title" accessibilityRole="header">오존이 높아지거나 내려가면 알려 드릴게요</Txt>
-            <Txt v="bodyLg">근무시간(10~18시)에 하루 최대 2번 울리고 내려가면 한 번 더 알려요. 전날 저녁 7시에는 내일 예보를 보내요.</Txt>
+            <Txt v="bodyLg">근무시간(10~18시)에 내 구 오존이 나빠지면 하루 최대 2번, 내려가면 한 번 알려 드려요. 전날 저녁 7시에는 내일 예보를 보내요.</Txt>
             {!supported ? <Txt tone="sub">이 기기(웹)에서는 앱 안 배너로 보여 드려요.</Txt> : null}
           </>
         ) : null}
       </ScrollView>
       <View style={[styles.footer, { borderTopColor: c.line }]}>
+        {step === 0 && !gu ? <Txt tone="sub">구를 하나 고르면 다음으로 갈 수 있어요</Txt> : null}
         {step === 0 ? <Button big label="다음" disabled={!gu} onPress={() => { update({ gu }); next(); }} /> : null}
         {step === 1 ? <Button big label="위치 허용하기" onPress={async () => { await requestPermission(); next(); }} /> : null}
         {step === 2 ? <Button big label="알림 허용하기" onPress={async () => { await askNotification(); finish(); }} /> : null}

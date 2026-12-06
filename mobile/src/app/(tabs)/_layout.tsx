@@ -1,5 +1,6 @@
 import { Redirect, Tabs, usePathname } from 'expo-router';
 import React from 'react';
+import { Text, View } from 'react-native';
 import { Icon, IconName } from '../../components/Icon';
 import { useLive } from '../../state/live';
 import { useSettings } from '../../state/settings';
@@ -27,13 +28,28 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: c.text,
         tabBarInactiveTintColor: c.textSub,
-        tabBarStyle: { backgroundColor: c.bg, borderTopColor: c.line, height: 72, paddingTop: 6, paddingBottom: 10 },
-        tabBarLabelStyle: { fontSize: T.label.fontSize, fontWeight: T.label.fontWeight },
-        tabBarItemStyle: { minHeight: 56 },
+        tabBarStyle: { backgroundColor: c.bg, borderTopColor: c.line, minHeight: 72, height: undefined, paddingTop: 0, paddingBottom: 10 },
+        tabBarItemStyle: { minHeight: 60 },
       }}
     >
       {TAB.map((t) => (
-        <Tabs.Screen key={t.name} name={t.name} options={{ title: t.title, tabBarAccessibilityLabel: t.title, tabBarIcon: ({ color }) => <Icon name={t.icon} color={String(color)} /> }} />
+        <Tabs.Screen
+          key={t.name}
+          name={t.name}
+          options={{
+            title: t.title,
+            tabBarAccessibilityLabel: t.title,
+            // 선택한 탭은 색 말고도 위쪽 막대 + 굵은 글자로 구분(2차 리뷰 C4)
+            tabBarIcon: ({ color, focused }) => (
+              <View style={{ borderTopWidth: 3, borderTopColor: focused ? c.text : 'transparent', paddingTop: 6, paddingHorizontal: 12 }}>
+                <Icon name={t.icon} color={String(color)} />
+              </View>
+            ),
+            tabBarLabel: ({ color, focused }) => (
+              <Text maxFontSizeMultiplier={1.3} style={{ color: String(color), fontSize: T.label.fontSize, fontWeight: focused ? '800' : '500' }}>{t.title}</Text>
+            ),
+          }}
+        />
       ))}
     </Tabs>
   );

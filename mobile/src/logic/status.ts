@@ -12,14 +12,6 @@ export const STATE_ICON: Record<StateKey, 'CircleCheck' | 'Thermometer' | 'Trian
   unknown: 'CircleHelp',
 };
 
-export const STATE_SHORT: Record<StateKey, string> = {
-  safe: '안전',
-  heat: '폭염 특보',
-  blind: '오존 사각지대',
-  compound: '복합 위험',
-  unknown: '자료 없음',
-};
-
 /** '13시 측정' 같은 갱신 표시. label_hour는 측정 라벨(구간 끝). */
 export function measuredAt(labelHour: number | null | undefined): string {
   if (labelHour == null) return '측정값 없음';

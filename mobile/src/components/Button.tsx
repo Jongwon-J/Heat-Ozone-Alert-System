@@ -15,30 +15,32 @@ type Props = {
   fg?: string;
   disabled?: boolean;
   a11yHint?: string;
+  a11yLabel?: string;
 };
 
 /** 같은 종류 버튼은 같은 모양: 모서리 8, 그림자 없음, 최소 48dp(주요 버튼 64dp). */
-export function Button({ label, sub, onPress, kind = 'primary', icon, big, bg, fg, disabled, a11yHint }: Props) {
+export function Button({ label, sub, onPress, kind = 'primary', icon, big, bg, fg, disabled, a11yHint, a11yLabel }: Props) {
   const { c } = useTheme();
-  const back = kind === 'primary' ? bg ?? c.accent : 'transparent';
-  const fore = kind === 'primary' ? fg ?? c.onAccent : fg ?? c.text;
+  // 비활성은 투명도 대신 회색 바탕·회색 글자(대비 유지, 2차 리뷰 C10)
+  const back = disabled ? c.surface : kind === 'primary' ? bg ?? c.accent : 'transparent';
+  const fore = disabled ? c.disabled : kind === 'primary' ? fg ?? c.onAccent : fg ?? c.text;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={sub ? `${label}, ${sub}` : label}
+      accessibilityLabel={a11yLabel ?? (sub ? `${label}, ${sub}` : label)}
       accessibilityHint={a11yHint}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.base,
-        { minHeight: big ? 64 : touch, backgroundColor: back, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 },
+        { minHeight: big ? 64 : touch, backgroundColor: back, opacity: pressed && !disabled ? 0.8 : 1 },
         kind === 'secondary' && { borderWidth: 1.5, borderColor: fg ?? c.lineStrong },
       ]}
     >
       {icon ? <Icon name={icon} color={fore} /> : null}
       <View style={styles.text}>
-        <Txt v={big ? 'heading' : 'label'} color={fore}>{label}</Txt>
+        <Txt v={big ? 'heading' : 'label'} color={fore} style={{ textAlign: 'center' }}>{label}</Txt>
         {sub ? <Txt v="body" color={fore}>{sub}</Txt> : null}
       </View>
     </Pressable>

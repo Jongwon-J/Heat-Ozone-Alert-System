@@ -25,7 +25,7 @@ export type StatusResponse = {
 };
 
 export type Tomorrow = {
-  status: 'possible' | 'not_expected' | 'no_forecast' | 'weather_missing';
+  status: 'possible' | 'heat_possible' | 'not_expected' | 'no_forecast' | 'weather_missing';
   ozone_grade: string | null;
   at_max: number | null;
   message: string;

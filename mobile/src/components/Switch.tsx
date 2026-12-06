@@ -10,7 +10,7 @@ export function Switch({ value, onChange }: { value: boolean; onChange: (v: bool
       value={value}
       onValueChange={onChange}
       trackColor={{ true: c.accent, false: c.lineStrong }}
-      thumbColor={c.bg}
+      thumbColor={value ? c.bg : c.surface}
       ios_backgroundColor={c.lineStrong}
       {...(Platform.OS === 'web' ? ({ activeThumbColor: c.bg, activeTrackColor: c.accent } as object) : {})}
       accessibilityElementsHidden

@@ -11,9 +11,9 @@ export function DemoBanner() {
   const { meta } = useLive();
   const { c } = useTheme();
   if (!meta || meta.mode !== 'demo' || !meta.demo) return null;
-  const t = meta.demo.running ? ` · ${meta.demo.phase === 'prev_evening' ? '전날 ' : ''}${clockOf(meta.now)}` : ' · 대기 중';
+  const t = meta.demo.running ? ` · ${meta.demo.phase === 'prev_evening' ? '전날 ' : ''}${clockOf(meta.now)}` : ' · 시작 전';
   return (
-    <View accessibilityRole="header" style={[styles.bar, { backgroundColor: c.banner }]}>
+    <View accessibilityRole="text" accessibilityLabel={`데모, ${meta.demo.label}${t}`} style={[styles.bar, { backgroundColor: c.banner }]}>
       <Icon name="Play" color={c.onBanner} size={18} />
       <Txt v="label" color={c.onBanner}>{`${meta.demo.label}${t}`}</Txt>
     </View>
