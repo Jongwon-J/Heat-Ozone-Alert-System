@@ -1,0 +1,86 @@
+/** 서버 응답 타입 (server/app/main.py와 맞춤) */
+import type { StateKey } from '../theme/colors';
+
+export type GuStatus = {
+  gu: string;
+  state: StateKey;
+  state_label: string;
+  headline: string;
+  subline: string;
+  ozone: { ppm: number | null; grade: string | null; label_hour: number | null; station: string };
+  alert_active: boolean;
+  alerts_today: number;
+  provisional: boolean;
+};
+
+export type StatusResponse = {
+  as_of: string;
+  mode: 'demo' | 'live';
+  demo_label: string | null;
+  heat_warning: { active: boolean; method: string; known: boolean };
+  weather: { feels_like_c: number | null; temp_c: number | null; humidity: number | null; label_hour: number | null; station: string };
+  provisional: boolean;
+  notice: string;
+  items: GuStatus[];
+};
+
+export type Tomorrow = {
+  status: 'possible' | 'not_expected' | 'no_forecast' | 'weather_missing';
+  ozone_grade: string | null;
+  at_max: number | null;
+  message: string;
+  source: string;
+  notes: string[];
+  for_date: string;
+  approximate: boolean;
+  label: string;
+};
+
+export type TravelMode = 'walk' | 'moto' | 'car';
+export type TravelCfg = { m_per_min: number | null; provisional: boolean; source: string };
+
+export type Shelter = {
+  id: number;
+  name: string;
+  kind: 'heat_shelter' | 'mobile_worker';
+  kind_label: string;
+  category: string;
+  indoor: '실내' | '야외' | null;
+  hours: { days: string | null; start: string | null; end: string | null } | null;
+  address: string | null;
+  lat: number;
+  lon: number;
+  gu: string | null;
+  distance_m?: number;
+  minutes?: number | null;
+  provisional?: boolean;
+};
+
+export type NearestResponse = {
+  mode: TravelMode;
+  travel: TravelCfg;
+  approximate_cell: boolean;
+  items: Shelter[];
+  fallback_straight: boolean;
+  pending_kinds: string[];
+};
+
+export type AppEvent = {
+  id: string;
+  kind: 'issue' | 'release' | 'forecast';
+  gu: string;
+  title: string;
+  body: string;
+  at: string;
+  label?: number;
+  state?: StateKey;
+  nearest?: { name: string; minutes: number; distance_m: number; indoor: string } | null;
+};
+
+export type Meta = {
+  mode: 'demo' | 'live';
+  now: string;
+  demo: { date: string; running: boolean; phase: 'idle' | 'prev_evening' | 'playing' | 'ended'; session: string; seconds_per_hour: number; label: string } | null;
+  travel: Record<TravelMode, TravelCfg>;
+  notes: string[];
+};

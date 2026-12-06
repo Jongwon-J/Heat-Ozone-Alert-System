@@ -40,3 +40,4 @@ mobile/node_modules/
 mobile/.expo/
 mobile/dist/
 node_modules/
+mobile/.claude/

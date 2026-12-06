@@ -160,6 +160,18 @@ def demo_start(req: DemoReq = DemoReq()):
     return svc.meta()
 
 
+class SeekReq(BaseModel):
+    time: str = Field(pattern=r"^(0[9]|1[0-8]):[0-5][0-9]$")
+
+
+@app.post("/v1/demo/seek")
+def demo_seek(req: SeekReq):
+    if not settings.is_demo:
+        raise HTTPException(409, "실서비스 모드에서는 쓸 수 없어요")
+    svc.clock.seek(req.time)
+    return svc.meta()
+
+
 @app.post("/v1/demo/stop")
 def demo_stop():
     if settings.is_demo:

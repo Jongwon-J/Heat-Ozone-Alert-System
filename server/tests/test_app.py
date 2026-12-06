@@ -170,3 +170,11 @@ def test_demo_flow(client):
     ev = client.post("/v1/events", json={"gu": "강서구"}).json()["items"]
     assert [e["kind"] for e in ev] == ["issue", "release"]
     svc.clock.stop()
+
+
+@needs_data
+def test_demo_seek(client):
+    r = client.post("/v1/demo/seek", json={"time": "14:00"}).json()
+    assert r["demo"]["running"] and r["now"].startswith("2024-06-14T14:00")
+    assert client.post("/v1/demo/seek", json={"time": "23:00"}).status_code == 422
+    client.post("/v1/demo/stop")

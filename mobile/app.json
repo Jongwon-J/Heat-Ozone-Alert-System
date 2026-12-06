@@ -1,0 +1,56 @@
+{
+  "expo": {
+    "name": "쉼표",
+    "slug": "ozone-heat-alert",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "kr.hufs.ssiat.ozoneheat",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "가까운 쉼터까지 거리를 계산할 때만 위치를 써요. 위치는 저장하지 않아요.",
+        "LSApplicationQueriesSchemes": [
+          "kakaomap",
+          "nmap"
+        ]
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "kr.hufs.ssiat.ozoneheat",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "가까운 쉼터까지 거리를 계산할 때만 위치를 써요. 위치는 저장하지 않아요."
+        }
+      ],
+      [
+        "expo-notifications",
+        {}
+      ]
+    ],
+    "scheme": "ozoneheat"
+  }
+}

@@ -108,12 +108,22 @@ class Service:
     # ---------- 전날 알림 ----------
     def tomorrow(self) -> dict:
         now = self.now()
+        if self.s.is_demo and now.date() == self.bundle.date:
+            # 데모 당일: '내일' 자료는 재생 범위 밖 → 어제 19시 판정(오늘 대상)을 '오늘'로 보여 준다
+            prev = now - dt.timedelta(days=1)
+            r = forecast.judge(self.air_fc.ozone_tomorrow(prev), self.kma.tomorrow_hourly(prev), self.rules).dict()
+            r["message"] = r["message"].replace("내일 ", "오늘 ")
+            r.update(for_date=now.date().isoformat(), label="오늘 · 어제 19시 예보", approximate=True,
+                     issued={}, notes=list(dict.fromkeys(r["notes"])),
+                     source="재현용 근사(당일 확정 관측). 실서비스는 에어코리아·기상청 예보")
+            return r
         oz = self._cached("fc_oz", 1800, lambda: self.air_fc.ozone_tomorrow(now))
         wx = self._cached("fc_wx", 1800, lambda: self.kma.tomorrow_hourly(now))
         r = forecast.judge(oz, wx, self.rules).dict()
         r["for_date"] = (now + dt.timedelta(days=1)).date().isoformat()
         r["issued"] = {"ozone": oz.issued, "weather": wx.issued}
         r["approximate"] = self.s.is_demo
+        r["label"] = "내일"
         r["notes"] = list(dict.fromkeys(r["notes"]))
         if self.s.is_demo:
             r["source"] = "재현용 근사(다음날 확정 관측). 실서비스는 에어코리아·기상청 예보"

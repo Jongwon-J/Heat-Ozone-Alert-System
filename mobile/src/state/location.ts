@@ -1,0 +1,40 @@
+/**
+ * 위치: 화면을 열 때 1회만 조회(백그라운드 추적 없음). 결과는 메모리에만 두고 저장하지 않는다.
+ */
+import * as Location from 'expo-location';
+
+let last: { lat: number; lon: number; t: number } | null = null;
+export const lastPosition = () => (last && Date.now() - last.t < 30 * 60 * 1000 ? { lat: last.lat, lon: last.lon } : null);
+
+export type LocResult = { ok: true; lat: number; lon: number } | { ok: false; reason: 'denied' | 'unavailable' };
+
+export async function permissionState(): Promise<'granted' | 'denied' | 'undetermined'> {
+  try {
+    const p = await Location.getForegroundPermissionsAsync();
+    return p.granted ? 'granted' : p.canAskAgain ? 'undetermined' : 'denied';
+  } catch {
+    return 'undetermined';
+  }
+}
+
+export async function requestPermission(): Promise<boolean> {
+  try {
+    const p = await Location.requestForegroundPermissionsAsync();
+    return p.granted;
+  } catch {
+    return false;
+  }
+}
+
+export async function locateOnce(ask: boolean): Promise<LocResult> {
+  try {
+    let p = await Location.getForegroundPermissionsAsync();
+    if (!p.granted && ask && p.canAskAgain) p = await Location.requestForegroundPermissionsAsync();
+    if (!p.granted) return { ok: false, reason: 'denied' };
+    const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    last = { lat: pos.coords.latitude, lon: pos.coords.longitude, t: Date.now() };
+    return { ok: true, lat: last.lat, lon: last.lon };
+  } catch {
+    return { ok: false, reason: 'unavailable' };
+  }
+}

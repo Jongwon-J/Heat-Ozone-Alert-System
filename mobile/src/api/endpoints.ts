@@ -1,0 +1,20 @@
+import { request } from './client';
+import type { AppEvent, Meta, NearestResponse, Shelter, StatusResponse, Tomorrow, TravelMode } from './types';
+
+const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) });
+
+export const api = {
+  meta: () => request<Meta>('/v1/meta'),
+  status: (gu?: string) => request<StatusResponse>(`/v1/status${gu ? `?gu=${encodeURIComponent(gu)}` : ''}`),
+  tomorrow: () => request<Tomorrow>('/v1/forecast/tomorrow'),
+  /** 좌표는 URL이 아닌 본문으로만 보낸다(서버·프록시 로그에 남지 않게) */
+  nearest: (lat: number, lon: number, mode: TravelMode, indoorOnly: boolean, kinds: string[]) =>
+    request<NearestResponse>('/v1/shelters/nearest', post({ lat, lon, mode, indoor_only: indoorOnly, kinds })),
+  byGu: (gu: string) => request<{ gu: string; items: Shelter[]; note: string }>(`/v1/shelters/by-gu?gu=${encodeURIComponent(gu)}`),
+  events: (gu: string, deviceId: string, pos?: { lat: number; lon: number } | null) =>
+    request<{ session: string; now: string; items: AppEvent[] }>('/v1/events', post({ gu, device_id: deviceId, ...(pos ?? {}) })),
+  register: (b: { device_id: string; push_token: string | null; gu: string; alerts: boolean; forecast: boolean; share_location: boolean; lat?: number; lon?: number }) =>
+    request<{ ok: boolean }>('/v1/devices', post(b)),
+  demoStart: (secondsPerHour?: number) => request<Meta>('/v1/demo/start', post({ seconds_per_hour: secondsPerHour ?? null })),
+  demoStop: () => request<Meta>('/v1/demo/stop', post({})),
+};

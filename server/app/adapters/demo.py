@@ -37,6 +37,16 @@ class DemoClock:
             self._t0 = self._mono()
             self.session = uuid.uuid4().hex[:8]
 
+    def seek(self, hhmm: str) -> None:
+        """재생 중 가상 시각을 당일 hh:mm으로 옮긴다(발표 중 건너뛰기). 재생 중이 아니면 먼저 시작한다."""
+        target = dt.datetime.combine(self.date, dt.time.fromisoformat(hhmm), KST)
+        start = dt.datetime.combine(self.date, self.start, KST)
+        hours = max(0.0, (target - start).total_seconds() / 3600)
+        with self._lock:
+            if self._t0 is None:
+                self.session = uuid.uuid4().hex[:8]
+            self._t0 = self._mono() - self.hold - hours * self.sph
+
     def stop(self) -> None:
         with self._lock:
             self._t0 = None
