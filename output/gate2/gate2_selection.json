@@ -1,0 +1,181 @@
+{
+  "eval_rows_2024": {
+    "grid_rows": 30600,
+    "eval_rows": 28505,
+    "excluded": 2095,
+    "excluded_pct": 6.85,
+    "excluded_y_missing": 1194,
+    "excluded_baseline_missing_only": 901
+  },
+  "train_rows": 178219,
+  "theta_grid": [
+    0.06,
+    0.12,
+    0.001
+  ],
+  "baseline": {
+    "theta": 0.087,
+    "CSI_2024": 0.28604231589306217
+  },
+  "candidates": {
+    "xgboost": {
+      "algo": "xgboost",
+      "grid_id": 6,
+      "params": {
+        "max_depth": 5,
+        "learning_rate": 0.1,
+        "min_child_weight": 1,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8
+      },
+      "n_trees": 213,
+      "rmse_2024": 0.017827483938073176,
+      "theta": 0.075,
+      "CSI_2024": 0.38003136434918977
+    },
+    "lightgbm": {
+      "algo": "lightgbm",
+      "grid_id": 8,
+      "params": {
+        "max_depth": 7,
+        "num_leaves": 127,
+        "learning_rate": 0.03,
+        "min_child_samples": 5,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8
+      },
+      "n_trees": 427,
+      "rmse_2024": 0.017805059735925746,
+      "theta": 0.076,
+      "CSI_2024": 0.35550786838340487
+    },
+    "catboost": {
+      "algo": "catboost",
+      "grid_id": 9,
+      "params": {
+        "depth": 8,
+        "learning_rate": 0.03,
+        "l2_leaf_reg": 3
+      },
+      "n_trees": 725,
+      "rmse_2024": 0.017658608882643877,
+      "theta": 0.076,
+      "CSI_2024": 0.3810375670840787
+    }
+  },
+  "model_A": {
+    "algo": "catboost",
+    "rule": "2024 CSI 최대 후보 (v1.1 1.4·2.2절)",
+    "CSI_by_algo": {
+      "xgboost": 0.38003136434918977,
+      "lightgbm": 0.35550786838340487,
+      "catboost": 0.3810375670840787
+    }
+  },
+  "solar_model": {
+    "algo": "catboost",
+    "params": {
+      "depth": 4,
+      "learning_rate": 0.03,
+      "l2_leaf_reg": 3
+    },
+    "n_trees": 286,
+    "cv_mean_rmse": 0.4655078156740687,
+    "folds": [
+      {
+        "pred_year": 2018,
+        "train_years": [
+          2019,
+          2020,
+          2021,
+          2022,
+          2023
+        ]
+      },
+      {
+        "pred_year": 2019,
+        "train_years": [
+          2018,
+          2020,
+          2021,
+          2022,
+          2023
+        ]
+      },
+      {
+        "pred_year": 2020,
+        "train_years": [
+          2018,
+          2019,
+          2021,
+          2022,
+          2023
+        ]
+      },
+      {
+        "pred_year": 2021,
+        "train_years": [
+          2018,
+          2019,
+          2020,
+          2022,
+          2023
+        ]
+      },
+      {
+        "pred_year": 2022,
+        "train_years": [
+          2018,
+          2019,
+          2020,
+          2021,
+          2023
+        ]
+      },
+      {
+        "pred_year": 2023,
+        "train_years": [
+          2018,
+          2019,
+          2020,
+          2021,
+          2022
+        ]
+      },
+      {
+        "pred_year": 2024,
+        "train_years": [
+          2018,
+          2019,
+          2020,
+          2021,
+          2022,
+          2023
+        ]
+      }
+    ],
+    "rmse_by_year": {
+      "2018": 0.44493863318566695,
+      "2019": 0.4269326370823149,
+      "2020": 0.4495723792083939,
+      "2021": 0.5035466264068994,
+      "2022": 0.48326093552313837,
+      "2023": 0.48479568401318607,
+      "2024": 0.4772647632903107
+    }
+  },
+  "model_B": {
+    "algo": "catboost",
+    "grid_id": 9,
+    "params": {
+      "depth": 8,
+      "learning_rate": 0.03,
+      "l2_leaf_reg": 3
+    },
+    "n_trees": 981,
+    "rmse_2024": 0.017645223429577448,
+    "theta": 0.077,
+    "CSI_2024": 0.3744493392070485
+  },
+  "eval_event_rate_2024_%": 12.43290650763024
+}
