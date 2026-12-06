@@ -14,6 +14,7 @@ from ..settings import DATA_DIR, STATE_DIR, Settings
 from . import alerts, forecast, messages
 from .devices import DeviceStore, send_expo
 from .shelters import ShelterIndex
+from .routes import CarRouter, WalkRouter
 from .status import STATE_LABEL, classify, feels_like, ozone_grade_word
 
 log = logging.getLogger("app.service")
@@ -37,6 +38,8 @@ class Service:
             self.kma = L.LiveKmaShortForecast(s.kma_key)
             self.wrn = L.LiveKmaWarning(s.kma_key)
         self.shelters = ShelterIndex(DATA_DIR, s.travel)
+        self.walk_router = WalkRouter(DATA_DIR / "walk_graph.npz", s.travel["walk"]["m_per_min"])
+        self.car_router = CarRouter(s.kakao_rest_key, s.travel["car"].get("m_per_min"))
         self.devices = DeviceStore(STATE_DIR)
         self._cache: dict[str, tuple[float, object]] = {}
         self._last_warning = None            # 실서비스: 특보 조회 실패 시 마지막 값(최대 3시간)
@@ -170,7 +173,7 @@ class Service:
         return (now.hour, now.minute) >= (hh, mm)
 
     # ---------- 이벤트(발령·해제·마감·전날 알림) ----------
-    def events(self, gu: str, nearest: Optional[dict] = None) -> list[dict]:
+    def events(self, gu: str, nearest: Optional[dict] = None, forecast_gu: Optional[str] = None) -> list[dict]:
         now = self.now()
         out: list[dict] = []
         if self.s.is_demo and not self.clock.running:
@@ -180,7 +183,7 @@ class Service:
             r = self.tomorrow()
             if r["status"] == "possible":
                 t, b = messages.forecast_text(r)
-                out.append({"id": f"{self.session}:fc:{r['for_date']}", "kind": "forecast", "gu": gu,
+                out.append({"id": f"{self.session}:fc:{r['for_date']}", "kind": "forecast", "gu": forecast_gu or gu,
                             "title": t, "body": b, "at": now.isoformat(), "forecast": r})
         warning = self._warning(now)
         series = self._series(gu, now)
@@ -224,7 +227,7 @@ class Service:
             cell = self.devices.cell(dev_id)
             if cell:
                 near = self.shelters.first_indoor(int(cell[1:]), d.get("mode", "walk"), now)
-            for ev in self.events(d["gu"], near):
+            for ev in self.events(d["gu"], near, d.get("forecast_gu")):
                 if ev["kind"] == "forecast" and not d.get("forecast", True):
                     continue
                 if ev["kind"] != "forecast" and not d.get("alerts", True):

@@ -31,6 +31,7 @@ class Settings:
     airkorea_key: str = field(default_factory=lambda: os.environ.get("AIRKOREA_API_KEY", ""), repr=False)
     kma_key: str = field(default_factory=lambda: os.environ.get("KMA_DATA_GO_KR_API_KEY", "")
                       or os.environ.get("AIRKOREA_API_KEY", ""), repr=False)
+    kakao_rest_key: str = field(default_factory=lambda: os.environ.get("KAKAO_REST_API_KEY", ""), repr=False)
     send_remote_push: bool = field(default_factory=lambda: os.environ.get("APP_SEND_PUSH", "1") == "1")
 
     @property

@@ -57,6 +57,19 @@ export type Shelter = {
   open_now?: boolean | null;
 };
 
+export type Place = { in_seoul: boolean; gu: string | null; dong: string | null; cell: string | null; approximate?: boolean };
+
+export type RouteResponse = {
+  available: boolean;
+  shelter: { id: number; lat: number; lon: number };
+  mode?: 'walk' | 'car';
+  coords?: [number, number][];      // [위도, 경도]
+  distance_m?: number;
+  minutes?: number | null;
+  provisional?: boolean;
+  source?: string;
+};
+
 export type NearestResponse = {
   mode: TravelMode;
   travel: TravelCfg;
@@ -64,6 +77,7 @@ export type NearestResponse = {
   items: Shelter[];
   fallback_straight: boolean;
   pending_kinds: string[];
+  out_of_seoul?: boolean;
 };
 
 export type AppEvent = {

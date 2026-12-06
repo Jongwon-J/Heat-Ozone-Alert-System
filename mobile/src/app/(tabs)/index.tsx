@@ -8,7 +8,7 @@ import { AccessibilityInfo, Linking, Pressable, StyleSheet, View } from 'react-n
 import { api } from '../../api/endpoints';
 import type { GuStatus, Shelter, StatusResponse, Tomorrow } from '../../api/types';
 import { Button } from '../../components/Button';
-import { GuPicker } from '../../components/GuPicker';
+import { PlaceBar } from '../../components/PlaceBar';
 import { Card } from '../../components/Card';
 import { Icon, IconCircle } from '../../components/Icon';
 import { ErrorBox, StaleNote } from '../../components/Notice';
@@ -22,6 +22,7 @@ import { useLive } from '../../state/live';
 import { lastPosition, locateOnce, permissionState } from '../../state/location';
 import { supported } from '../../state/notifications';
 import { openRoute } from '../../state/route';
+import { usePlace } from '../../state/place';
 import { useSettings } from '../../state/settings';
 import { radius, space, stroke, touch, useTheme } from '../../theme';
 
@@ -29,7 +30,7 @@ type St = ReturnType<typeof useCachedFetch<StatusResponse>>;
 type Tm = ReturnType<typeof useCachedFetch<Tomorrow>>;
 
 export default function Home() {
-  const { s, update } = useSettings();
+  const { s } = useSettings();
   const { tick, meta } = useLive();
   const { focus } = useLocalSearchParams<{ focus?: string }>();
   const demoRunning = !!meta?.demo?.running && meta.demo.phase !== 'ended';
@@ -37,6 +38,11 @@ export default function Home() {
   const tm = useCachedFetch<Tomorrow>('tomorrow', () => api.tomorrow(), demoRunning ? tick : Math.floor(tick / 30));
   const [picker, setPicker] = useState(false);
   const [focusT, setFocusT] = useState(false);
+  const place = usePlace();
+  // 화면을 열 때 현재 위치 구를 확인(권한이 있을 때만, 30분 안 위치는 다시 씀)
+  useFocusEffect(useCallback(() => {
+    place.refresh({ ask: false });
+  }, [place.refresh])); // eslint-disable-line react-hooks/exhaustive-deps
   const raw = st.data?.items[0];
   const item = raw && raw.gu === s.gu ? raw : undefined;      // 다른 구 값이 남아 보이지 않게
   const alert = !!item && isAlertState(item.state);
@@ -52,16 +58,17 @@ export default function Home() {
   }, [alert]);
   return (
     <>
-      <HomeBody st={st} tm={tm} item={item} onPickGu={() => setPicker(true)} focusTomorrow={focusT}
+      <HomeBody st={st} tm={tm} item={item} picker={picker} setPicker={setPicker} focusTomorrow={focusT}
         prevEvening={meta?.demo?.running === true && meta.demo.phase === 'prev_evening'} />
-      <GuPicker visible={picker} value={s.gu} onClose={() => setPicker(false)} onPick={(g) => update({ gu: g })} />
     </>
   );
 }
 
-function HomeBody({ st, tm, item, onPickGu, focusTomorrow, prevEvening }: {
-  st: St; tm: Tm; item: GuStatus | undefined; onPickGu: () => void; focusTomorrow: boolean; prevEvening: boolean;
+function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening }: {
+  st: St; tm: Tm; item: GuStatus | undefined; picker: boolean; setPicker: (v: boolean) => void; focusTomorrow: boolean; prevEvening: boolean;
 }) {
+  const onPickGu = () => setPicker(true);
+  const place = usePlace();
   const { c, s: pal } = useTheme();
   const { s } = useSettings();
   const { notifPerm, online } = useLive();
@@ -97,12 +104,19 @@ function HomeBody({ st, tm, item, onPickGu, focusTomorrow, prevEvening }: {
     }, [wantsShelter, s.travelMode]),
   );
 
-  if (!s.gu) {
+  const bar = <PlaceBar open={picker} onOpenChange={setPicker} right={item && !prevEvening ? <Txt tone="sub">{measuredAt(item.ozone.label_hour)}</Txt> : null} />;
+  // 서울 밖이거나 위치를 못 써서 구가 없을 때만 구 고르기를 띄운다(수십 km 직선거리는 보여 주지 않음)
+  const outside = place.status === 'outside' && s.guSource === 'gps';
+  if (!s.gu || outside) {
     return (
       <Screen>
-        <Txt v="title">어느 구에서 주로 일하세요?</Txt>
-        <Txt tone="sub">구를 고르면 그 구의 오존·폭염 상태가 첫 화면에 나와요</Txt>
-        <Button big kind="primary" label="구 고르기" onPress={onPickGu} />
+        {bar}
+        <Card style={{ gap: space.md }}>
+          <IconCircle name="MapPin" color={c.accent} bg={c.accentSoft} />
+          <Txt v="heading">{outside ? '현재 위치가 서울 밖이에요' : place.status === 'locating' ? '현재 위치를 찾는 중…' : '볼 구를 골라 주세요'}</Txt>
+          <Txt tone="sub">{outside ? '서울 구를 고르면 그 구 상태를 보여 줘요' : '위치를 켜면 지금 있는 구로 자동으로 바뀌어요'}</Txt>
+          <Button kind="primary" label="구 고르기" onPress={onPickGu} />
+        </Card>
       </Screen>
     );
   }
@@ -145,13 +159,7 @@ function HomeBody({ st, tm, item, onPickGu, focusTomorrow, prevEvening }: {
 
   return (
     <Screen footer={footer}>
-      <View style={styles.guRow}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`내 구 ${s.gu}, 바꾸기`} onPress={onPickGu} style={styles.guBtn}>
-          <Txt v="bodyStrong">{s.gu}</Txt>
-          <Icon name="ChevronDown" color={c.text} size={20} />
-        </Pressable>
-        {item && !prevEvening ? <Txt tone="sub">{measuredAt(item.ozone.label_hour)}</Txt> : null}
-      </View>
+      {bar}
 
       {s.alerts && supported && notifPerm === 'denied' ? (
         <Pressable accessibilityRole="button" onPress={() => Linking.openSettings()} style={[styles.permLine, { borderColor: c.lineStrong }]}>

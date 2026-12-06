@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LiveProvider, useColdStartNotification } from '../state/live';
+import { PlaceProvider } from '../state/place';
 import { SettingsProvider } from '../state/settings';
 import { FONT_FILES, ThemeScope } from '../theme';
 
@@ -30,10 +31,12 @@ export default function Root() {
     <SafeAreaProvider>
       <ThemeScope fonts={loaded && !error}>
         <SettingsProvider>
-          <LiveProvider>
-            <StatusBar style="dark" />
-            <Nav />
-          </LiveProvider>
+          <PlaceProvider>
+            <LiveProvider>
+              <StatusBar style="dark" />
+              <Nav />
+            </LiveProvider>
+          </PlaceProvider>
         </SettingsProvider>
       </ThemeScope>
     </SafeAreaProvider>

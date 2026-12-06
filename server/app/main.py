@@ -124,8 +124,48 @@ def all_shelters():
     return {"items": [svc.shelters._public(s) for s in svc.shelters.shelters]}
 
 
+class LocateReq(BaseModel):
+    lat: float = Field(ge=33, le=39)
+    lon: float = Field(ge=124, le=132)
+
+
+@app.post("/v1/locate")
+def locate(req: LocateReq):
+    """현재 위치 → 서울 안인지·구·동·칸 번호(100m). 좌표는 본문으로만 받고 저장·로그하지 않는다."""
+    return svc.shelters.locate(req.lat, req.lon)
+
+
+def _route_args(cell: str, shelter: int) -> tuple[int, int, dict]:
+    if not re.fullmatch(r"w\d{1,6}", cell):
+        raise HTTPException(400, "칸 번호 형식이 아니에요")
+    si = svc.shelters.index_of.get(shelter)
+    if si is None:
+        raise HTTPException(404, "없는 쉼터예요")
+    return int(cell[1:]), si, svc.shelters.shelters[si]
+
+
+@app.get("/v1/route/walk")
+@app.get("/route/walk")
+def route_walk(cell: str, shelter: int):
+    """칸(100m) → 쉼터 도보 경로(보행망 최단경로). 계산이 안 되면 available=false(앱은 점선 직선 + '실제 경로 아님')."""
+    ci, si, s = _route_args(cell, shelter)
+    r = svc.walk_router.route(ci, si)
+    return {"available": r is not None, "shelter": {"id": s["id"], "lat": s["lat"], "lon": s["lon"]}, **(r or {})}
+
+
+@app.get("/v1/route/car")
+@app.get("/route/car")
+def route_car(cell: str, shelter: int):
+    """칸 중심 → 쉼터 차 경로(카카오모빌리티). 키가 없거나 실패하면 available=false(앱은 '카카오맵에서 보기'만)."""
+    ci, si, s = _route_args(cell, shelter)
+    xy = svc.shelters.cell_xy(ci)
+    r = svc.car_router.route(xy, s) if xy else None
+    return {"available": r is not None, "shelter": {"id": s["id"], "lat": s["lat"], "lon": s["lon"]}, **(r or {})}
+
+
 class EventsReq(BaseModel):
     gu: str
+    forecast_gu: Optional[str] = None
     device_id: Optional[str] = None
     mode: Literal["walk", "moto", "car"] = "walk"
     lat: Optional[float] = Field(None, ge=33, le=39)
@@ -135,11 +175,12 @@ class EventsReq(BaseModel):
 @app.post("/v1/events")
 def events(req: EventsReq):
     _check_gu(req.gu)
+    _check_gu(req.forecast_gu)
     near = None
     if req.lat is not None and req.lon is not None:
         cell = svc.shelters.cell_id(req.lat, req.lon)
         near = svc.shelters.first_indoor(int(cell[1:]), req.mode, svc.now()) if cell else None
-    items = svc.events(req.gu, near)
+    items = svc.events(req.gu, near, req.forecast_gu)
     if req.device_id:
         items = svc.filter_for_device(req.device_id, items)
     return {"session": svc.session, "now": svc.now().isoformat(), "items": items}
@@ -149,6 +190,7 @@ class DeviceReq(BaseModel):
     device_id: str = Field(min_length=8, max_length=64)
     push_token: Optional[str] = None
     gu: str
+    forecast_gu: Optional[str] = None
     alerts: bool = True
     forecast: bool = True
     mode: Literal["walk", "moto", "car"] = "walk"
@@ -160,8 +202,9 @@ class DeviceReq(BaseModel):
 @app.post("/v1/devices")
 def register(req: DeviceReq):
     _check_gu(req.gu)
+    _check_gu(req.forecast_gu)
     cell = svc.shelters.cell_id(req.lat, req.lon) if (req.share_location and req.lat is not None and req.lon is not None) else None
-    svc.devices.upsert(req.device_id, req.push_token, req.gu, req.alerts, req.forecast, cell, req.mode)
+    svc.devices.upsert(req.device_id, req.push_token, req.gu, req.alerts, req.forecast, cell, req.mode, req.forecast_gu)
     return {"ok": True, "location_cell_kept": bool(cell)}
 
 

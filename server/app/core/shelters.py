@@ -82,6 +82,8 @@ class Table:
     snap: np.ndarray
     connected: np.ndarray
     gu: np.ndarray
+    x: np.ndarray
+    y: np.ndarray
 
 
 def _load_table(p: Path, kind: str) -> Table:
@@ -91,7 +93,7 @@ def _load_table(p: Path, kind: str) -> Table:
     ix = {k: i for i, k in enumerate(keys)}
     snap = z["snap"]
     conn = z["connected"] if kind == "walk" else (snap <= DRIVE_SNAP_MAX)
-    return Table(ix, z["dist"], z["idx"], snap, conn, z["gu"])
+    return Table(ix, z["dist"], z["idx"], snap, conn, z["gu"], x, y)
 
 
 class ShelterIndex:
@@ -107,6 +109,9 @@ class ShelterIndex:
         for s in self.shelters:
             m = re.search(r"서울(?:특별시)?\s*(\S+구)", s.get("address") or "")
             s["gu"] = m.group(1) if m else None
+        self.index_of = {s["id"]: i for i, s in enumerate(self.shelters)}
+        dp = data_dir / "cell_dong.npz"           # build_app_geo.py(없으면 동 이름 없이)
+        self.dong = np.load(dp)["dong"] if dp.exists() else None
         t = self.tables["walk"]
         for i, s in enumerate(self.shelters):     # 주소에 구가 없으면 좌표가 속한 칸의 구
             if not s["gu"]:
@@ -128,6 +133,25 @@ class ShelterIndex:
                     if d < bd:
                         best, bd = j, d
         return best, best is not None
+
+    def locate(self, lat: float, lon: float) -> dict:
+        """현재 위치 → 서울 안인지·구·동·칸 번호. 좌표는 칸 번호로 바꾼 뒤 버린다(저장·로그 없음).
+        서울 100m 격자 칸에 들어가면 서울 안. 격자 밖이어도 300m 안에 연결된 칸이 있으면(경계) 그 칸으로 본다."""
+        x, y = TO_5186.transform(lon, lat)
+        del lat, lon
+        t = self.tables["walk"]
+        exact = t.ix.get((math.floor(x / 100), math.floor(y / 100)))
+        i, approx = self._cell(t, x, y)
+        k = exact if exact is not None else i
+        if k is None:
+            return {"in_seoul": False, "gu": None, "dong": None, "cell": None}
+        return {"in_seoul": True, "gu": str(t.gu[k]), "dong": (str(self.dong[k]) or None) if self.dong is not None else None,
+                "cell": None if i is None else f"w{i}", "approximate": bool(approx or exact is None)}
+
+    def cell_xy(self, cell_index: int) -> Optional[tuple[float, float]]:
+        """칸 중심(EPSG:5186). 차 경로 출발점으로 실제 좌표 대신 쓴다."""
+        t = self.tables["walk"]
+        return (float(t.x[cell_index]), float(t.y[cell_index])) if 0 <= cell_index < len(t.x) else None
 
     def cell_id(self, lat: float, lon: float) -> Optional[str]:
         """위치 공유용 칸 번호(좌표 대신). '보행표 행 번호' 문자열."""
@@ -158,10 +182,13 @@ class ShelterIndex:
         del lat, lon
         table = self.tables["walk" if mode == "walk" else "drive"]
         i, approx = self._cell(table, x, y)
+        inside = self.tables["walk"].ix.get((math.floor(x / 100), math.floor(y / 100))) is not None or i is not None
         kinds = [k for k in (kinds or []) if k in KIND_LABEL] or None
         pending = [PENDING_KINDS[k] for k in (kinds or []) if k in PENDING_KINDS]
         res: dict = {"mode": mode, "travel": self.travel[mode], "approximate_cell": approx, "items": [],
-                     "fallback_straight": False, "pending_kinds": pending}
+                     "fallback_straight": False, "pending_kinds": pending, "out_of_seoul": not inside}
+        if not inside:              # 서울 밖: 수십 km 직선거리를 보여 주지 않는다
+            return res
         if i is not None:
             for d, j in zip(table.dist[i], table.idx[i]):
                 if j < 0 or not np.isfinite(d):

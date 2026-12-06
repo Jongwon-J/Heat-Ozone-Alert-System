@@ -36,7 +36,12 @@ export async function canAskLocation(): Promise<boolean> {
   }
 }
 
-export async function locateOnce(ask: boolean): Promise<LocResult> {
+/** force=false면 30분 안에 잡은 위치를 다시 쓴다(배터리·시간 절약). */
+export async function locateOnce(ask: boolean, force = true): Promise<LocResult> {
+  if (!force) {
+    const p = lastPosition();
+    if (p) return { ok: true, ...p };
+  }
   try {
     let p = await Location.getForegroundPermissionsAsync();
     if (!p.granted && ask && p.canAskAgain) p = await Location.requestForegroundPermissionsAsync();

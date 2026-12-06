@@ -115,7 +115,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       token.current = token.current ?? (await pushToken());
       setRemotePush(!!token.current);
       const pos = s.shareLocation ? lastPosition() : null;
-      const body = { device_id: s.deviceId, push_token: token.current, gu: s.gu!, alerts: s.alerts, forecast: s.forecast,
+      const body = { device_id: s.deviceId, push_token: token.current, gu: s.gu!, forecast_gu: s.workGu ?? s.lastGpsGu ?? s.gu, alerts: s.alerts, forecast: s.forecast,
         share_location: s.shareLocation && !!pos, mode: s.travelMode, ...(pos ?? {}) };
       const sig = JSON.stringify({ ...body, lat: undefined, lon: undefined, r: regTick });
       try {
@@ -130,7 +130,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
         regBusy.current = false;
       }
     })();
-  }, [ready, s.gu, s.alerts, s.forecast, s.shareLocation, s.deviceId, s.onboarded, s.travelMode, regTick, online]);
+  }, [ready, s.gu, s.workGu, s.lastGpsGu, s.alerts, s.forecast, s.shareLocation, s.deviceId, s.onboarded, s.travelMode, regTick, online]);
 
   const demoRunning = !!meta?.demo?.running && meta.demo.phase !== 'ended';
   const interval = demoRunning ? 3000 : 60000;
@@ -145,7 +145,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       if (!s.gu || !active.current || seen.current == null) return;
       try {
         const pos = s.shareLocation ? lastPosition() : null;
-        const r = await api.events(s.gu, s.deviceId, s.travelMode, pos);
+        const r = await api.events(s.gu, s.workGu ?? s.lastGpsGu ?? s.gu, s.deviceId, s.travelMode, pos);
         const { fresh, seen: next } = takeNew(r.items, seen.current);
         seen.current = next;
         AsyncStorage.setItem(SEEN_KEY, JSON.stringify(next)).catch(() => {});
@@ -169,7 +169,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       stop = true;
       clearInterval(id);
     };
-  }, [ready, s.gu, s.deviceId, s.alerts, s.forecast, s.shareLocation, s.travelMode, interval, demoRunning, refreshMeta]);
+  }, [ready, s.gu, s.workGu, s.lastGpsGu, s.deviceId, s.alerts, s.forecast, s.shareLocation, s.travelMode, interval, demoRunning, refreshMeta]);
 
   const startDemo = useCallback(async (date?: string | null) => {
     try {

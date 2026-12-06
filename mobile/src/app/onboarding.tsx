@@ -1,71 +1,88 @@
-/** 첫 실행 안내 3단계: 구 선택 → 위치 권한 → 알림 권한. 모든 단계에서 건너뛰기 가능, 권한은 이유와 함께. */
+/**
+ * 첫 실행 안내: 위치 권한 → (위치를 못 쓰거나 서울 밖이면) 구 고르기 → 알림 권한. 모든 단계에서 건너뛰기 가능.
+ * 구는 GPS로 자동으로 정하므로 '주로 일하는 구' 단계는 없다(설정의 선택 항목).
+ */
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../components/Button';
 import { GuGrid } from '../components/GuPicker';
-import { Icon } from '../components/Icon';
-import { Segmented } from '../components/Segmented';
-import { TRAVEL_ITEMS } from '../logic/travel';
+import { IconCircle } from '../components/Icon';
 import { Txt } from '../components/Txt';
-import { requestPermission } from '../state/location';
+import { usePlace } from '../state/place';
 import { askNotification, supported } from '../state/notifications';
 import { useSettings } from '../state/settings';
-import { screenPad, space, touch, useTheme } from '../theme';
+import { radii, screenPad, space, touch, useTheme } from '../theme';
+
+type Step = 'location' | 'gu' | 'notify';
 
 export default function Onboarding() {
   const { s, update } = useSettings();
+  const place = usePlace();
   const { c } = useTheme();
-  const [step, setStep] = useState(0);
-  const [gu, setGu] = useState<string | null>(s.gu);
+  const [step, setStep] = useState<Step>('location');
+  const [why, setWhy] = useState<'outside' | 'denied' | null>(null);
+  const [gu, setGu] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const steps: Step[] = step === 'gu' || why ? ['location', 'gu', 'notify'] : ['location', 'notify'];
+  const idx = steps.indexOf(step);
 
   const finish = () => {
-    // 건너뛰면 구를 임의로 정하지 않는다
-    update({ onboarded: true, gu: gu ?? s.gu ?? null });
+    // 직접 고른 구가 있으면 그 구, 아니면 GPS가 정한 구(없으면 홈에서 다시 묻는다)
+    update({ onboarded: true, ...(gu ? { gu, guSource: 'manual' as const } : {}) });
     router.replace('/');
   };
-  const next = () => (step < 2 ? setStep(step + 1) : finish());
+
+  const allowLocation = async () => {
+    setBusy(true);
+    const p = await place.refresh({ ask: true, force: true });
+    setBusy(false);
+    if (p.status === 'ok') return setStep('notify');
+    setWhy(p.status === 'outside' ? 'outside' : 'denied');
+    setStep('gu');
+  };
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: c.bg }]}>
       <View style={styles.top}>
-        <Txt tone="sub" accessibilityLabel={`3단계 중 ${step + 1}단계`}>{`${step + 1} / 3`}</Txt>
+        <View style={styles.dots} accessible accessibilityLabel={`${steps.length}단계 중 ${idx + 1}단계`}>
+          {steps.map((k, i) => <View key={k} style={[styles.dot, { backgroundColor: i === idx ? c.accent : c.lineStrong, width: i === idx ? 20 : 8 }]} />)}
+        </View>
         <Pressable accessibilityRole="button" accessibilityLabel="안내 건너뛰기" onPress={finish} style={styles.skip}>
-          <Txt v="label">건너뛰기</Txt>
+          <Txt v="label" tone="sub">건너뛰기</Txt>
         </Pressable>
       </View>
       <ScrollView contentContainerStyle={styles.body}>
-        {step === 0 ? (
+        {step === 'location' ? (
           <>
-            <Txt v="title" accessibilityRole="header">주로 일하는 구를 골라 주세요</Txt>
-            <Txt tone="sub">첫 화면에 이 구의 오존·폭염 상태가 나와요, 나중에 바꿀 수 있어요</Txt>
+            <IconCircle name="LocateFixed" color={c.accent} bg={c.accentSoft} size={64} />
+            <Txt v="title" accessibilityRole="header">지금 있는 곳 기준으로 보여 줘요</Txt>
+            <Txt v="bodyLg" tone="sub">구 상태와 가까운 쉼터를 위치로 찾아요. 위치는 저장하지 않아요.</Txt>
+          </>
+        ) : null}
+        {step === 'gu' ? (
+          <>
+            <Txt v="title" accessibilityRole="header">{why === 'outside' ? '현재 위치가 서울 밖이에요' : '볼 구를 골라 주세요'}</Txt>
+            <Txt tone="sub">{why === 'outside' ? '서울 구를 고르면 그 구 상태를 보여 줘요' : '위치 없이도 고른 구의 상태를 볼 수 있어요'}</Txt>
             <GuGrid value={gu} onPick={setGu} />
           </>
         ) : null}
-        {step === 1 ? (
+        {step === 'notify' ? (
           <>
-            <Icon name="LocateFixed" color={c.text} size={40} />
-            <Txt v="title" accessibilityRole="header">가까운 쉼터를 찾을 때만 위치를 써요</Txt>
-            <Txt v="bodyLg">쉼터 화면을 열 때 한 번만 확인하고 저장하지 않아요. 허용하지 않아도 구별 쉼터 목록은 볼 수 있어요.</Txt>
-            <Txt v="label" tone="sub">주로 어떻게 이동하세요?</Txt>
-            <Segmented label="주로 쓰는 이동 수단" value={s.travelMode} onChange={(m) => update({ travelMode: m })} items={TRAVEL_ITEMS} />
-          </>
-        ) : null}
-        {step === 2 ? (
-          <>
-            <Icon name="Bell" color={c.text} size={40} />
-            <Txt v="title" accessibilityRole="header">오존이 높아지거나 내려가면 알려 드릴게요</Txt>
-            <Txt v="bodyLg">근무시간(10~18시)에 내 구 오존이 나빠지면 하루 2번까지, 다시 괜찮아지면 한 번 알림이 와요. 저녁 7시에는 내일 예보가 와요.</Txt>
-            {!supported ? <Txt tone="sub">웹에서는 알림이 앱 화면 위에 떠요</Txt> : null}
+            <IconCircle name="Bell" color={c.accent} bg={c.accentSoft} size={64} />
+            <Txt v="title" accessibilityRole="header">오존이 나빠지면 알려 줘요</Txt>
+            <Txt v="bodyLg" tone="sub">{place.gu ? `${place.gu} 기준 · 발령·해제와 전날 저녁 예보` : '발령·해제와 전날 저녁 예보'}</Txt>
+            {!supported ? <Txt tone="sub">웹에서는 휴대폰 알림이 오지 않아요</Txt> : null}
           </>
         ) : null}
       </ScrollView>
       <View style={styles.footer}>
-        {step === 0 ? <Button big kind="primary" label="다음" disabled={!gu} onPress={() => { update({ gu }); next(); }} /> : null}
-        {step === 1 ? <Button big kind="primary" label="위치 허용하기" onPress={async () => { await requestPermission(); next(); }} /> : null}
-        {step === 2 ? <Button big kind="primary" label="알림 허용하기" onPress={async () => { await askNotification(); finish(); }} /> : null}
-        {step > 0 ? <Button kind="ghost" label="나중에 할게요" onPress={next} /> : null}
+        {step === 'location' ? <Button big kind="primary" label={busy ? '위치 확인 중…' : '위치 허용'} disabled={busy} onPress={allowLocation} /> : null}
+        {step === 'location' ? <Button kind="ghost" label="나중에" onPress={() => { setWhy('denied'); setStep('gu'); }} /> : null}
+        {step === 'gu' ? <Button big kind="primary" label="다음" disabled={!gu} onPress={() => setStep('notify')} /> : null}
+        {step === 'notify' ? <Button big kind="primary" label="알림 허용" onPress={async () => { await askNotification(); finish(); }} /> : null}
+        {step === 'notify' ? <Button kind="ghost" label="나중에" onPress={finish} /> : null}
       </View>
     </SafeAreaView>
   );
@@ -74,7 +91,9 @@ export default function Onboarding() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: screenPad },
+  dots: { flexDirection: 'row', gap: 6, alignItems: 'center' },
+  dot: { height: 8, borderRadius: radii.pill },
   skip: { minHeight: touch, paddingHorizontal: screenPad, justifyContent: 'center' },
-  body: { padding: screenPad, gap: space.lg },
+  body: { padding: screenPad, paddingTop: space.xxl, gap: space.lg },
   footer: { padding: screenPad, gap: space.xs },
 });

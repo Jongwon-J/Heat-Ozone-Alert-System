@@ -41,11 +41,12 @@ class DeviceStore:
         tmp.replace(self.path)
 
     def upsert(self, device_id: str, token: Optional[str], gu: str, alerts: bool, forecast: bool,
-               cell: Optional[str], mode: str = "walk") -> None:
+               cell: Optional[str], mode: str = "walk", forecast_gu: Optional[str] = None) -> None:
         with self.lock:
             d = self.devices.setdefault(device_id, {"sent": [], "issues": {}})
             d.setdefault("issues", {})
-            d.update({"token": token, "gu": gu, "alerts": alerts, "forecast": forecast, "mode": mode})
+            # gu: 실시간 경보용(현재 위치 구), forecast_gu: 전날 19시 예보 알림용(주로 일하는 구, 없으면 gu)
+            d.update({"token": token, "gu": gu, "alerts": alerts, "forecast": forecast, "mode": mode, "forecast_gu": forecast_gu or gu})
             if cell:
                 self.cells[device_id] = (cell, time.time())
             else:

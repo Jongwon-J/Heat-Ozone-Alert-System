@@ -51,10 +51,14 @@ export default function SettingsScreen() {
     <Screen>
       <ScreenTitle title="설정" />
 
-      <Section title="내 구" first>
+      <Section title="위치" first>
         <Card pad={0}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`내 구 ${s.gu ?? '없음'}, 바꾸기`} onPress={() => setPicker(true)} style={[styles.row, styles.last]}>
-            <Txt v="bodyLg" style={{ flex: 1 }}>{s.gu ?? '고르지 않음'}</Txt>
+          <Pressable accessibilityRole="button" accessibilityLabel={`주로 일하는 구 ${s.workGu ?? '정하지 않음'}, 바꾸기`} onPress={() => setPicker(true)} style={[styles.row, styles.last]}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Txt v="bodyLg">주로 일하는 구</Txt>
+              <Txt tone="sub">{s.workGu ? '전날 저녁 예보 알림에 써요' : `선택 · 정하지 않으면 마지막 위치 구${s.lastGpsGu ? `(${s.lastGpsGu})` : ''}`}</Txt>
+            </View>
+            <Txt v="label" color={s.workGu ? c.text : c.textSub}>{s.workGu ?? '정하지 않음'}</Txt>
             <Icon name="ChevronRight" color={c.textSub} />
           </Pressable>
         </Card>
@@ -163,7 +167,8 @@ export default function SettingsScreen() {
         </>
       ) : null}
 
-      <GuPicker visible={picker} value={s.gu} onClose={() => setPicker(false)} onPick={(g) => update({ gu: g })} />
+      <GuPicker visible={picker} value={s.workGu} title="주로 일하는 구" onClose={() => setPicker(false)} onPick={(g) => update({ workGu: g })}
+        top={s.workGu ? <Button label="정하지 않음(마지막 위치 구 쓰기)" onPress={() => { update({ workGu: null }); setPicker(false); }} /> : null} />
     </Screen>
   );
 }

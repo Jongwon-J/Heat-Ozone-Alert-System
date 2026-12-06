@@ -25,7 +25,7 @@ import { useSettings } from '../../state/settings';
 import { filterShelters, loadAllShelters, nearestOffline } from '../../state/shelterCache';
 import { radius, space, useTheme } from '../../theme';
 
-type Phase = 'locating' | 'loading' | 'ready' | 'denied' | 'byGu' | 'offline' | 'error';
+type Phase = 'locating' | 'loading' | 'ready' | 'denied' | 'byGu' | 'offline' | 'error' | 'outside';
 type Opts = { relocate?: boolean; m?: TravelMode; indoor?: boolean; worker?: boolean };
 
 export default function Shelters() {
@@ -68,7 +68,7 @@ export default function Shelters() {
     const indoor = o.indoor ?? L.indoorOnly;
     const worker = o.worker ?? L.workerOnly;
     // 위치를 거부한 상태에서는 다시 묻지 않는다
-    if ((L.phase === 'denied' || L.phase === 'byGu') && !o.relocate) return loadGu(L.listGu, indoor, worker);
+    if ((L.phase === 'denied' || L.phase === 'byGu' || L.phase === 'outside') && !o.relocate) return loadGu(L.listGu, indoor, worker);
     const my = ++seq.current;
     let p = o.relocate ? null : L.pos ?? lastPosition();
     if (!p) {
@@ -87,6 +87,11 @@ export default function Shelters() {
     try {
       const r = await api.nearest(p.lat, p.lon, m, indoor, worker ? ['mobile_worker'] : []);
       if (my !== seq.current) return;
+      if (r.out_of_seoul) {
+        // 서울 밖: 직선거리 대신 안내 + 구별 목록
+        setPhase('outside');
+        return loadGu(L.listGu, indoor, worker);
+      }
       setRes(r);
       setPhase('ready');
     } catch {
@@ -138,7 +143,7 @@ export default function Shelters() {
 
   const travelCfg = meta?.travel?.[mode] ?? res?.travel;
   const note = travelNote(mode, travelCfg);
-  const byGuMode = phase === 'denied' || phase === 'error' || phase === 'byGu';
+  const byGuMode = phase === 'denied' || phase === 'error' || phase === 'byGu' || phase === 'outside';
   const shown = showAll ? list : list.slice(0, 30);
 
   return (
@@ -165,6 +170,12 @@ export default function Shelters() {
       {byGuMode ? (
         <View style={{ gap: space.md }}>
           {phase === 'error' ? <Txt tone="sub">내 위치를 찾지 못했어요</Txt> : null}
+          {phase === 'outside' ? (
+            <Card style={{ gap: space.xs }}>
+              <Txt v="heading">현재 위치가 서울 밖이에요</Txt>
+              <Txt tone="sub">서울 구를 골라 쉼터를 볼 수 있어요</Txt>
+            </Card>
+          ) : null}
           <View style={styles.guRow}>
             <View style={{ flex: 1 }}>
               <Txt v="heading">{`${listGu ?? '구 미선택'} 쉼터 ${list.length}곳`}</Txt>

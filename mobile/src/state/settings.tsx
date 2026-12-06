@@ -6,7 +6,10 @@ import type { TravelMode } from '../api/types';
 
 export type Settings = {
   onboarded: boolean;
-  gu: string | null;
+  gu: string | null;           // 지금 보여 주는 구(GPS로 자동, 눌러서 직접 바꿀 수 있음)
+  guSource: 'gps' | 'manual';  // manual이면 GPS가 구를 바꾸지 않는다('현재 위치로'를 누를 때까지)
+  lastGpsGu: string | null;    // 마지막으로 GPS로 잡힌 구(위치 좌표는 저장하지 않음)
+  workGu: string | null;       // 주로 일하는 구(전날 19시 예보 알림용, 선택). 없으면 lastGpsGu
   shareLocation: boolean;
   alerts: boolean;
   forecast: boolean;
@@ -19,7 +22,7 @@ export type Settings = {
 
 const KEY = 'settings.v1';
 const newId = () => `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-const DEFAULTS: Settings = { onboarded: false, gu: null, shareLocation: false, alerts: true, forecast: true, apiUrl: null, deviceId: '', demoSecondsPerHour: 20, travelMode: 'walk', demoDate: null };
+const DEFAULTS: Settings = { onboarded: false, gu: null, guSource: 'gps', lastGpsGu: null, workGu: null, shareLocation: false, alerts: true, forecast: true, apiUrl: null, deviceId: '', demoSecondsPerHour: 20, travelMode: 'walk', demoDate: null };
 
 type Ctx = { ready: boolean; s: Settings; update: (p: Partial<Settings>) => void };
 const SettingsCtx = createContext<Ctx>({ ready: false, s: DEFAULTS, update: () => {} });
