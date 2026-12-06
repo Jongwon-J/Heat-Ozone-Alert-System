@@ -1,0 +1,110 @@
+{
+  "label": "2025 시험(판정)",
+  "test_year": 2025,
+  "final_train_years": [
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024
+  ],
+  "ref_train_years": [
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023
+  ],
+  "eval_rows": {
+    "grid_rows": 30600,
+    "eval_rows": 28647,
+    "excluded": 1953,
+    "excluded_pct": 6.38
+  },
+  "event_rate_%": 8.210283799350718,
+  "A_vs_baseline": [
+    {
+      "scheme": "day1",
+      "B": 2000,
+      "seed": 20251231,
+      "delta_CSI": 0.06450452553594246,
+      "ci_low": -0.006337091618394339,
+      "ci_high": 0.13853304582808174,
+      "n_days": 153,
+      "n_nan": 0,
+      "pass_low_gt_0": false
+    },
+    {
+      "scheme": "mbb7",
+      "B": 2000,
+      "seed": 20251231,
+      "delta_CSI": 0.06450452553594246,
+      "ci_low": -0.013563268386520794,
+      "ci_high": 0.13692953482014572,
+      "n_days": 153,
+      "n_nan": 0,
+      "pass_low_gt_0": false
+    }
+  ],
+  "A_pass": false,
+  "B_vs_A_reference_only": [
+    {
+      "scheme": "day1",
+      "B": 2000,
+      "seed": 20251231,
+      "delta_CSI": -0.0031862689338753025,
+      "ci_low": -0.019314399444655274,
+      "ci_high": 0.010997374741908093,
+      "n_days": 153,
+      "n_nan": 0,
+      "pass_low_gt_0": false
+    },
+    {
+      "scheme": "mbb7",
+      "B": 2000,
+      "seed": 20251231,
+      "delta_CSI": -0.0031862689338753025,
+      "ci_low": -0.014445469468242348,
+      "ci_high": 0.006560817712366276,
+      "n_days": 153,
+      "n_nan": 0,
+      "pass_low_gt_0": false
+    }
+  ],
+  "B_adopted": false,
+  "run_at": "2026-12-06T13:11:51",
+  "sha256": {
+    "docs/Gate2_예측모델_판정기준.md": "ea1d54f4cee27b6aaa83feb409cb2cec2c9e4cf3292a249d346d45d85cb60b19",
+    "requirements.txt": "6933d94a986ec6ad4c46f798789d692dd0a6e06ab2055c0da5f00da8354ab643",
+    "src/merge_and_scatter.py": "e60913a377ab721c47def67a31e631207b3d586dc3671a01c57937344775d5f1",
+    "src/apparent_temperature.py": "e87d743e46eb4596905266e95736bf02d6899184659eb7595424e313b72cdfed",
+    "src/build_aws_location.py": "23be2043d511dfd12b2afb97d362705bf9590d9506e662bca81e2061933bde38",
+    "src/gate2_bootstrap.py": "f3a17656f816d381a809619632ea9e2f188de15b29f6e5669616ea0d8e538976",
+    "src/gate2_common.py": "c9f520c93a928d5a18a05e8f1c51add5ffab8c255c4a4f5373e5251d901b7fbe",
+    "src/gate2_dataset.py": "d9995309fcda779131a95a166e806422aba95ffb3ccb29637bfa171222ba748c",
+    "src/gate2_freeze.py": "143ce76bc70ef73bcf0f58376194d0c632c2cb3dc0987d36930dd5d1600b72cc",
+    "src/gate2_leakcheck.py": "959c6948b6bf5e155e23ef87f4c11d97aaf7b0ed03109a475150aa1a62e0a92d",
+    "src/gate2_models.py": "963a53b2aec57eb5f8a8243df63afe028bb5fad9083cf1bc5d8c8cd4a0db2971",
+    "src/gate2_report_tables.py": "c77198caade7e80eed361cdc910a23d7e4a8e4ed07e2859935e4ecdb0f70b1aa",
+    "src/gate2_solar.py": "b424f22c86b3a4ae5eafd3ea2277a450a9bf571daf64bac23da47eb6c26a283a",
+    "src/gate2_test2025.py": "b570a0e34c9ca706b88dfdbabcf5a85650eb6649483ad8bf227d8adcf3a0b55a",
+    "src/gate2_train.py": "2ca49b085f1928eaa4471b53476eb1cd5959fbb13a4d0d4b62b99a3aea15bcb6",
+    "output/gate2/gate2_selection.json": "69b8492ff796ace15e6a57828d450be5251e94473641491415419cecdb870876",
+    "output/gate2/gate2_solar_info.json": "bd856025d310d315eb94064c0539f051b7ccc9f1f5b86778bc1e2b88338dff0d",
+    "output/gate2/gate2_solar_pred_2018_2024.parquet": "36c19249f4f5b407a649fad578f1a9c27239c41a420a73607649e91f522a0132",
+    "output/gate2/gate2_table_2018_2024.parquet": "64c9ecac4b99f7028736f8e3fc3840191d204be83c0b7e4f5263ed13f7b318cb",
+    "output/gate2/gate2_table_2025_SEALED.parquet": "849e80c60de153e61b2aa19f6048af8e41f9049389cdcb15321480df094c6728",
+    "output/gate2/gate2_leakcheck.csv": "bb631e09a680ef251819e8a65c63878d8a3bd12f47b94ab742809e24b0153f32"
+  },
+  "package_versions": {
+    "pandas": "3.1.1",
+    "numpy": "2.4.6",
+    "xgboost": "3.2.0",
+    "lightgbm": "4.7.0",
+    "catboost": "1.2.10",
+    "holidays": "0.109"
+  }
+}
