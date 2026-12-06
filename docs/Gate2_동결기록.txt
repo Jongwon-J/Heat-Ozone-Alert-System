@@ -1,0 +1,55 @@
+Gate 2 동결 기록 (docs/Gate2_예측모델_판정기준.md 6장 2번)
+================================================================
+
+동결 상태: 동결 완료 (2026-12-06, 확인: 정종원·허윤서)
+문서 판: v1.1
+초안 작성일: 2026-12-01
+해시 계산 시각: 2026-12-06T13:07:10
+
+[2025 자료 사용 이력 — 동결 전 공개]
+1. Gate 1 계산(src/gate1_analysis.py, src/run_label11_18.py)과 Gate 3 Friedman 검정(src/gate3_friedman.py)은
+   2018–2025 에어코리아 오존을 이미 사용했다. 이때 2025 오존은 '연도별 사각지대 시간'이라는
+   연간 합계 형태로 쓰였다.
+   - 정의: 오존 ≥ 0.09 ppm(초과 아닌 이상) & 근무시간 라벨 11~18 & (폭염특보 미발령일, 또는 특보일 중 체감온도 < 33℃)
+   - 산출물: output/gate1_label11_18_by_year.csv(2025 행 포함), output/gate3_구별_사각지대_연도별.csv(2025 행 포함),
+     output/gate3_friedman.csv(2018–2025 연도를 묶음으로 한 검정)
+   - 이 수치는 Gate 2 사건(오존 1시간 ≥ 0.091 ppm, 특보·체감온도 조건 없음)의 비율·분포와 같지 않다.
+     다만 둘 다 2025 고농도 오존의 많고 적음을 반영하므로, 2025 고농도 수준에 대한 연간 단위의
+     대략적 정보는 이미 알려져 있었다고 보고 해석 시 고려한다(θ·모델 선택에는 쓰지 않았다).
+2. 2026-12-01 Gate 2 작업 중, Gate 1 이력을 확인하려고 output/gate1_label11_18_by_year.csv를 화면에 출력했고
+   그 파일의 2025 행(위 1번의 연간 사각지대 시간)이 함께 표시되었다. 새로 계산한 것은 없다.
+
+[Gate 2 관련 2025 통계 — 열람하지 않음]
+- src/gate2_dataset.py가 2025 행을 output/gate2/gate2_table_2025_SEALED.parquet로 저장만 했다.
+  저장 과정의 파일별 행 수 출력도 막았다(contextlib.redirect_stdout).
+- 2025 평가 행 수·제외 행 수, ≥0.091 사건 수·비율, 농도 분포, 입력 결측률, 모델 예측값은 어떤 것도
+  계산·출력·열람하지 않았다.
+- 2025 파일을 읽는 코드는 src/gate2_test2025.py(잠금: 이 기록의 '동결 완료' 표시와 해시 일치,
+  누수 점검 전부 통과, 1회 실행)뿐이며, 이 기록 작성 시점까지 --open-2025로 실행한 적이 없다.
+- 2026 자료는 읽지 않았다.
+
+[하이퍼파라미터·θ·모델 선택]
+- 모두 2024 공통 평가 행으로만 골랐다(output/gate2/gate2_selection.json).
+
+[해시]
+SHA256  ea1d54f4cee27b6aaa83feb409cb2cec2c9e4cf3292a249d346d45d85cb60b19  docs/Gate2_예측모델_판정기준.md
+SHA256  6933d94a986ec6ad4c46f798789d692dd0a6e06ab2055c0da5f00da8354ab643  requirements.txt
+SHA256  e60913a377ab721c47def67a31e631207b3d586dc3671a01c57937344775d5f1  src/merge_and_scatter.py
+SHA256  e87d743e46eb4596905266e95736bf02d6899184659eb7595424e313b72cdfed  src/apparent_temperature.py
+SHA256  23be2043d511dfd12b2afb97d362705bf9590d9506e662bca81e2061933bde38  src/build_aws_location.py
+SHA256  f3a17656f816d381a809619632ea9e2f188de15b29f6e5669616ea0d8e538976  src/gate2_bootstrap.py
+SHA256  c9f520c93a928d5a18a05e8f1c51add5ffab8c255c4a4f5373e5251d901b7fbe  src/gate2_common.py
+SHA256  d9995309fcda779131a95a166e806422aba95ffb3ccb29637bfa171222ba748c  src/gate2_dataset.py
+SHA256  143ce76bc70ef73bcf0f58376194d0c632c2cb3dc0987d36930dd5d1600b72cc  src/gate2_freeze.py
+SHA256  959c6948b6bf5e155e23ef87f4c11d97aaf7b0ed03109a475150aa1a62e0a92d  src/gate2_leakcheck.py
+SHA256  963a53b2aec57eb5f8a8243df63afe028bb5fad9083cf1bc5d8c8cd4a0db2971  src/gate2_models.py
+SHA256  c77198caade7e80eed361cdc910a23d7e4a8e4ed07e2859935e4ecdb0f70b1aa  src/gate2_report_tables.py
+SHA256  b424f22c86b3a4ae5eafd3ea2277a450a9bf571daf64bac23da47eb6c26a283a  src/gate2_solar.py
+SHA256  b570a0e34c9ca706b88dfdbabcf5a85650eb6649483ad8bf227d8adcf3a0b55a  src/gate2_test2025.py
+SHA256  2ca49b085f1928eaa4471b53476eb1cd5959fbb13a4d0d4b62b99a3aea15bcb6  src/gate2_train.py
+SHA256  69b8492ff796ace15e6a57828d450be5251e94473641491415419cecdb870876  output/gate2/gate2_selection.json
+SHA256  bd856025d310d315eb94064c0539f051b7ccc9f1f5b86778bc1e2b88338dff0d  output/gate2/gate2_solar_info.json
+SHA256  36c19249f4f5b407a649fad578f1a9c27239c41a420a73607649e91f522a0132  output/gate2/gate2_solar_pred_2018_2024.parquet
+SHA256  64c9ecac4b99f7028736f8e3fc3840191d204be83c0b7e4f5263ed13f7b318cb  output/gate2/gate2_table_2018_2024.parquet
+SHA256  849e80c60de153e61b2aa19f6048af8e41f9049389cdcb15321480df094c6728  output/gate2/gate2_table_2025_SEALED.parquet
+SHA256  bb631e09a680ef251819e8a65c63878d8a3bd12f47b94ab742809e24b0153f32  output/gate2/gate2_leakcheck.csv

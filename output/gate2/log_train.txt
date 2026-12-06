@@ -1,0 +1,74 @@
+학습 행(2018–2023, 정답 있음): 178,219 / 2024 공통 평가 행: 28,505 (제외 2,095, 6.85%)
+기준선: θ=0.087, CSI=0.2860
+  [xgboost]  0 {'max_depth': 3, 'learning_rate': 0.03, 'min_child_weight': 1, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 659, RMSE 0.018243 (3s)
+  [xgboost]  1 {'max_depth': 3, 'learning_rate': 0.03, 'min_child_weight': 5, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 666, RMSE 0.018265 (2s)
+  [xgboost]  2 {'max_depth': 3, 'learning_rate': 0.1, 'min_child_weight': 1, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 205, RMSE 0.018113 (1s)
+  [xgboost]  3 {'max_depth': 3, 'learning_rate': 0.1, 'min_child_weight': 5, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 215, RMSE 0.018278 (1s)
+  [xgboost]  4 {'max_depth': 5, 'learning_rate': 0.03, 'min_child_weight': 1, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 507, RMSE 0.017965 (2s)
+  [xgboost]  5 {'max_depth': 5, 'learning_rate': 0.03, 'min_child_weight': 5, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 773, RMSE 0.017868 (3s)
+  [xgboost]  6 {'max_depth': 5, 'learning_rate': 0.1, 'min_child_weight': 1, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 213, RMSE 0.017827 (1s)
+  [xgboost]  7 {'max_depth': 5, 'learning_rate': 0.1, 'min_child_weight': 5, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 214, RMSE 0.017885 (1s)
+  [xgboost]  8 {'max_depth': 7, 'learning_rate': 0.03, 'min_child_weight': 1, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 355, RMSE 0.017943 (2s)
+  [xgboost]  9 {'max_depth': 7, 'learning_rate': 0.03, 'min_child_weight': 5, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 395, RMSE 0.017897 (2s)
+  [xgboost] 10 {'max_depth': 7, 'learning_rate': 0.1, 'min_child_weight': 1, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 187, RMSE 0.018225 (1s)
+  [xgboost] 11 {'max_depth': 7, 'learning_rate': 0.1, 'min_child_weight': 5, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 127, RMSE 0.018012 (1s)
+xgboost: 조합 6 트리 213 RMSE 0.017827 θ=0.075 CSI=0.3800
+  [lightgbm]  0 {'max_depth': 3, 'num_leaves': 7, 'learning_rate': 0.03, 'min_child_samples': 5, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 624, RMSE 0.018203 (3s)
+  [lightgbm]  1 {'max_depth': 3, 'num_leaves': 7, 'learning_rate': 0.03, 'min_child_samples': 20, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 624, RMSE 0.018220 (3s)
+  [lightgbm]  2 {'max_depth': 3, 'num_leaves': 7, 'learning_rate': 0.1, 'min_child_samples': 5, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 289, RMSE 0.018285 (1s)
+  [lightgbm]  3 {'max_depth': 3, 'num_leaves': 7, 'learning_rate': 0.1, 'min_child_samples': 20, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 166, RMSE 0.018325 (1s)
+  [lightgbm]  4 {'max_depth': 5, 'num_leaves': 31, 'learning_rate': 0.03, 'min_child_samples': 5, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 396, RMSE 0.018096 (4s)
+  [lightgbm]  5 {'max_depth': 5, 'num_leaves': 31, 'learning_rate': 0.03, 'min_child_samples': 20, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 629, RMSE 0.017993 (6s)
+  [lightgbm]  6 {'max_depth': 5, 'num_leaves': 31, 'learning_rate': 0.1, 'min_child_samples': 5, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 227, RMSE 0.018054 (3s)
+  [lightgbm]  7 {'max_depth': 5, 'num_leaves': 31, 'learning_rate': 0.1, 'min_child_samples': 20, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 231, RMSE 0.018028 (3s)
+  [lightgbm]  8 {'max_depth': 7, 'num_leaves': 127, 'learning_rate': 0.03, 'min_child_samples': 5, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 427, RMSE 0.017805 (12s)
+  [lightgbm]  9 {'max_depth': 7, 'num_leaves': 127, 'learning_rate': 0.03, 'min_child_samples': 20, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 399, RMSE 0.017884 (10s)
+  [lightgbm] 10 {'max_depth': 7, 'num_leaves': 127, 'learning_rate': 0.1, 'min_child_samples': 5, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 95, RMSE 0.018197 (4s)
+  [lightgbm] 11 {'max_depth': 7, 'num_leaves': 127, 'learning_rate': 0.1, 'min_child_samples': 20, 'subsample': 0.8, 'colsample_bytree': 0.8} → 트리 197, RMSE 0.018327 (6s)
+lightgbm: 조합 8 트리 427 RMSE 0.017805 θ=0.076 CSI=0.3555
+  [catboost]  0 {'depth': 4, 'learning_rate': 0.03, 'l2_leaf_reg': 1} → 트리 758, RMSE 0.018340 (6s)
+  [catboost]  1 {'depth': 4, 'learning_rate': 0.03, 'l2_leaf_reg': 3} → 트리 601, RMSE 0.018358 (5s)
+  [catboost]  2 {'depth': 4, 'learning_rate': 0.1, 'l2_leaf_reg': 1} → 트리 223, RMSE 0.018182 (2s)
+  [catboost]  3 {'depth': 4, 'learning_rate': 0.1, 'l2_leaf_reg': 3} → 트리 294, RMSE 0.018185 (3s)
+  [catboost]  4 {'depth': 6, 'learning_rate': 0.03, 'l2_leaf_reg': 1} → 트리 709, RMSE 0.017974 (8s)
+  [catboost]  5 {'depth': 6, 'learning_rate': 0.03, 'l2_leaf_reg': 3} → 트리 693, RMSE 0.017907 (8s)
+  [catboost]  6 {'depth': 6, 'learning_rate': 0.1, 'l2_leaf_reg': 1} → 트리 276, RMSE 0.018076 (4s)
+  [catboost]  7 {'depth': 6, 'learning_rate': 0.1, 'l2_leaf_reg': 3} → 트리 448, RMSE 0.017867 (6s)
+  [catboost]  8 {'depth': 8, 'learning_rate': 0.03, 'l2_leaf_reg': 1} → 트리 692, RMSE 0.017772 (11s)
+  [catboost]  9 {'depth': 8, 'learning_rate': 0.03, 'l2_leaf_reg': 3} → 트리 725, RMSE 0.017659 (12s)
+  [catboost] 10 {'depth': 8, 'learning_rate': 0.1, 'l2_leaf_reg': 1} → 트리 215, RMSE 0.018070 (5s)
+  [catboost] 11 {'depth': 8, 'learning_rate': 0.1, 'l2_leaf_reg': 3} → 트리 538, RMSE 0.017819 (9s)
+catboost: 조합 9 트리 725 RMSE 0.017659 θ=0.076 CSI=0.3810
+모델 A = catboost
+  [일사 catboost]  0 {'depth': 4, 'learning_rate': 0.03, 'l2_leaf_reg': 1} → CV RMSE 0.46599, 트리 247
+  [일사 catboost]  1 {'depth': 4, 'learning_rate': 0.03, 'l2_leaf_reg': 3} → CV RMSE 0.46551, 트리 286
+  [일사 catboost]  2 {'depth': 4, 'learning_rate': 0.1, 'l2_leaf_reg': 1} → CV RMSE 0.46650, 트리 64
+  [일사 catboost]  3 {'depth': 4, 'learning_rate': 0.1, 'l2_leaf_reg': 3} → CV RMSE 0.46625, 트리 83
+  [일사 catboost]  4 {'depth': 6, 'learning_rate': 0.03, 'l2_leaf_reg': 1} → CV RMSE 0.46672, 트리 193
+  [일사 catboost]  5 {'depth': 6, 'learning_rate': 0.03, 'l2_leaf_reg': 3} → CV RMSE 0.46670, 트리 190
+  [일사 catboost]  6 {'depth': 6, 'learning_rate': 0.1, 'l2_leaf_reg': 1} → CV RMSE 0.46645, 트리 52
+  [일사 catboost]  7 {'depth': 6, 'learning_rate': 0.1, 'l2_leaf_reg': 3} → CV RMSE 0.46615, 트리 66
+  [일사 catboost]  8 {'depth': 8, 'learning_rate': 0.03, 'l2_leaf_reg': 1} → CV RMSE 0.46848, 트리 136
+  [일사 catboost]  9 {'depth': 8, 'learning_rate': 0.03, 'l2_leaf_reg': 3} → CV RMSE 0.46835, 트리 147
+  [일사 catboost] 10 {'depth': 8, 'learning_rate': 0.1, 'l2_leaf_reg': 1} → CV RMSE 0.47010, 트리 47
+  [일사 catboost] 11 {'depth': 8, 'learning_rate': 0.1, 'l2_leaf_reg': 3} → CV RMSE 0.46810, 트리 45
+  [modelB_catboost]  0 {'depth': 4, 'learning_rate': 0.03, 'l2_leaf_reg': 1} → 트리 539, RMSE 0.018294 (4s)
+  [modelB_catboost]  1 {'depth': 4, 'learning_rate': 0.03, 'l2_leaf_reg': 3} → 트리 616, RMSE 0.018309 (5s)
+  [modelB_catboost]  2 {'depth': 4, 'learning_rate': 0.1, 'l2_leaf_reg': 1} → 트리 295, RMSE 0.018206 (3s)
+  [modelB_catboost]  3 {'depth': 4, 'learning_rate': 0.1, 'l2_leaf_reg': 3} → 트리 321, RMSE 0.018331 (3s)
+  [modelB_catboost]  4 {'depth': 6, 'learning_rate': 0.03, 'l2_leaf_reg': 1} → 트리 807, RMSE 0.017796 (9s)
+  [modelB_catboost]  5 {'depth': 6, 'learning_rate': 0.03, 'l2_leaf_reg': 3} → 트리 564, RMSE 0.017957 (7s)
+  [modelB_catboost]  6 {'depth': 6, 'learning_rate': 0.1, 'l2_leaf_reg': 1} → 트리 205, RMSE 0.018075 (3s)
+  [modelB_catboost]  7 {'depth': 6, 'learning_rate': 0.1, 'l2_leaf_reg': 3} → 트리 295, RMSE 0.018016 (4s)
+  [modelB_catboost]  8 {'depth': 8, 'learning_rate': 0.03, 'l2_leaf_reg': 1} → 트리 1058, RMSE 0.017688 (17s)
+  [modelB_catboost]  9 {'depth': 8, 'learning_rate': 0.03, 'l2_leaf_reg': 3} → 트리 981, RMSE 0.017645 (16s)
+  [modelB_catboost] 10 {'depth': 8, 'learning_rate': 0.1, 'l2_leaf_reg': 1} → 트리 245, RMSE 0.017804 (5s)
+  [modelB_catboost] 11 {'depth': 8, 'learning_rate': 0.1, 'l2_leaf_reg': 3} → 트리 182, RMSE 0.017846 (4s)
+모델 B: 조합 9 트리 981 RMSE 0.017645 θ=0.077 CSI=0.3744
+  method  theta  hits  misses  false_alarms    CSI    POD    FAR  freq_bias    MAE  n_rows   RMSE
+baseline  0.087  1744    1800          2553 0.2860 0.4921 0.5941     1.2125 0.0205   28505 0.0272
+ xgboost  0.075  2181    1363          2195 0.3800 0.6154 0.5016     1.2348 0.0135   28505 0.0178
+lightgbm  0.076  1988    1556          2048 0.3555 0.5609 0.5074     1.1388 0.0134   28505 0.0178
+catboost  0.076  2130    1414          2046 0.3810 0.6010 0.4899     1.1783 0.0135   28505 0.0177
+  modelB  0.077  2040    1504          1904 0.3744 0.5756 0.4828     1.1129 0.0135   28505 0.0176
+저장 완료

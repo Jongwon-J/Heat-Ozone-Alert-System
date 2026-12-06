@@ -1,0 +1,37 @@
+저장: output/gate2/gate2_table_2018_2024.parquet  /  output/gate2/gate2_table_2025_SEALED.parquet (2025, 통계 미출력)
+       rows  events  rate_%  grid_rows
+year                                  
+2018  29925    1313    4.39      30600
+2019  29264     947    3.24      30600
+2020  29897    1116    3.73      30600
+2021  29808    1256    4.21      30600
+2022  29619    1438    4.85      30600
+2023  29706    2071    6.97      30600
+2024  29406    3627   12.33      30600
+입력 결측 비율(2018–2024, %):
+o3_d1_l11           2.04
+o3_d1_l12           3.12
+o3_d1_l13           3.67
+o3_d1_l14           3.71
+o3_d1_l15           3.56
+o3_d1_l16           3.33
+o3_d1_l17           2.90
+o3_d1_l18           1.99
+o3_d1_max           0.72
+no2_d1_mean         1.09
+o3_d3d1_max_mean    0.44
+ta                  0.75
+ta_dmax             0.42
+sky3                0.00
+ws                  0.66
+rh                  0.00
+rain                1.40
+clearsky            0.00
+sr_d1_sum           0.00
+month               0.00
+doy_sin             0.00
+doy_cos             0.00
+dow                 0.00
+holiday             0.00
+label               0.00
+station             0.00
