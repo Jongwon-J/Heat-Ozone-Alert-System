@@ -19,6 +19,9 @@ import { radius, space, StateKey, useTheme } from '../../theme';
 
 type Layer = 'overlap' | 'ozone' | 'heat';
 
+/** react-native-svg 웹은 onPress를 DOM에 넘겨 경고가 나므로 웹에서는 onClick */
+const pressProps = (fn: () => void) => (Platform.OS === 'web' ? { onClick: fn } : { onPress: fn }) as { onPress?: () => void };
+
 export default function MapScreen() {
   const { s, update } = useSettings();
   const { tick, meta } = useLive();
@@ -70,7 +73,7 @@ export default function MapScreen() {
             const k = keyOf(byGu[it.gu]);
             const on = it.gu === sel;
             return (
-              <G key={it.gu} {...(Platform.OS === 'web' ? { onClick: () => setSel(it.gu) } : { onPress: () => setSel(it.gu) })}>
+              <G key={it.gu} {...pressProps(() => setSel(it.gu))}>
                 <Path d={it.d} fill={fill(k)} stroke={c.bg} strokeWidth={3} />
                 {hatched(k) ? <Path d={it.d} fill="url(#hatch)" /> : null}
                 {on ? <Path d={it.d} fill="none" stroke={c.text} strokeWidth={7} /> : null}
