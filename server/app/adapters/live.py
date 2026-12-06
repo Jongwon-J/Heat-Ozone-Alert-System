@@ -1,6 +1,6 @@
 """실제 어댑터(공공데이터포털 data.go.kr). APP_DATA_MODE=live 와 .env 키가 있을 때만 쓰인다.
 
-요청 형식은 docs/app/API_연동.md 참고. 키를 받기 전이라 실제 응답으로 검증하지 못했다(첫 연결 때 확인 필요).
+요청 형식은 docs/app/API_연동.md 참고. 2026-12-06 실제 응답으로 네 서비스 형식을 확인했다(폭염 특보 문장은 겨울이라 폭염 줄 실례 없음).
 실패하면 예외를 밖으로 던지지 않고 '자료 없음'을 돌려준다(앱은 마지막 값 + 갱신 시각 표시).
 """
 from __future__ import annotations
@@ -81,10 +81,11 @@ class LiveAirForecast:
         tomorrow = (now + dt.timedelta(days=1)).date().isoformat()
         js = _get(f"{AIR}/getMinuDustFrcstDspth", {
             "serviceKey": self.key, "returnType": "json", "numOfRows": 100, "pageNo": 1,
-            "searchDate": now.date().isoformat(), "InformCode": "O3"})
+            # 실제 응답 확인: 'InformCode'(대문자)는 무시되고 PM10·PM25 예보가 섞여 온다 → 소문자 + 코드 다시 거름
+            "searchDate": now.date().isoformat(), "informCode": "O3"})
         best = None
         for it in _items(js):
-            if it.get("informData") != tomorrow:
+            if it.get("informCode") != "O3" or it.get("informData") != tomorrow:
                 continue
             m = re.search(r"서울\s*:\s*(좋음|보통|나쁨|매우나쁨)", str(it.get("informGrade", "")))
             if m and (best is None or str(it.get("dataTime")) > str(best[1])):
@@ -110,7 +111,7 @@ class LiveKmaShortForecast:
     def tomorrow_hourly(self, now: dt.datetime) -> HourlyForecast:
         bd, bt = _base(now, [2, 5, 8, 11, 14, 17, 20, 23], 10)
         js = _get(f"{VILAGE}/getVilageFcst", {
-            "serviceKey": self.key, "pageNo": 1, "numOfRows": 1000, "dataType": "JSON",
+            "serviceKey": self.key, "pageNo": 1, "numOfRows": 1500, "dataType": "JSON",  # 실제 totalCount 약 1,016
             "base_date": bd, "base_time": bt, "nx": SEOUL_NX, "ny": SEOUL_NY})
         tomorrow = (now + dt.timedelta(days=1)).strftime("%Y%m%d")
         ta: dict[int, float] = {}
@@ -144,7 +145,7 @@ class LiveKmaWarning:
         items = _items(js)
         if js is None:
             return HeatWarning(False, "기상청 특보(받지 못함)", known=False)
-        text = " ".join(str(it.get("t6", "")) for it in items)
-        # 특보 현황 문장 예: "o 폭염주의보 : 서울(서울동남권, 서울동북권), ..."  → 폭염 줄에 '서울'이 있으면 특보 중
-        active = any("폭염" in line and "서울" in line for line in re.split(r"\s*o\s+", text))
+        # t6 = 발효 중인 특보, 줄마다 "o 풍랑주의보 : 동해전해상, ..." (\r\n 구분, 2026-12-06 실제 응답). t7 = 예비특보라 안 씀
+        lines = [ln.strip() for it in items for ln in str(it.get("t6", "")).splitlines()]
+        active = any(re.match(r"o\s*폭염(주의보|경보)\s*:", ln) and "서울" in ln.split(":", 1)[1] for ln in lines)
         return HeatWarning(active, "기상청 특보")
