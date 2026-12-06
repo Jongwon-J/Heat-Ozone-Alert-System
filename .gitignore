@@ -31,3 +31,12 @@ output/_facts_dump.txt
 # 데이터 압축본·스크린샷 (드라이브로 공유)
 *.zip
 스크린샷*.png
+
+# 앱 (app 브랜치)
+server/data/
+server/.venv/
+server/state/
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
+node_modules/
