@@ -1,0 +1,6 @@
+{
+  "_설명": "이동 시간 계산 속도. null이면 시간 대신 거리만 표시. 근거는 docs/app/결정대기.md 6번",
+  "walk": {"m_per_min": 80, "provisional": false, "source": "사용자 명세(도보 분당 80m)"},
+  "car": {"m_per_min": 366.7, "provisional": true, "source": "서울시 2024 차량통행속도 평일 평균 22.0km/h (서울시 발표 보도 기준, 임시값)"},
+  "moto": {"m_per_min": null, "provisional": true, "source": "공식 출처 없음 — 도로 거리만 표시"}
+}

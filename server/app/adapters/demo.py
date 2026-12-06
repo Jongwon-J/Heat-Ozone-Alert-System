@@ -1,0 +1,131 @@
+"""데모 어댑터: server/data/demo/<날짜>.json(확정자료)을 가상 시각에 맞춰 재생한다."""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import threading
+import time
+import uuid
+from pathlib import Path
+from typing import Optional
+
+from .base import KST, HeatWarning, HourlyForecast, OzoneForecast, OzoneSeries, Weather
+
+
+class DemoClock:
+    """가상 시각. 시작 직후 hold 초 동안은 '전날 19:00', 그 뒤 당일 start_time부터 1시간 = real_seconds_per_hour 초로 흐른다."""
+
+    def __init__(self, cfg: dict):
+        self.date = dt.date.fromisoformat(cfg["date"])
+        self.start = dt.time.fromisoformat(cfg["start_time"])
+        self.end = dt.time.fromisoformat(cfg["end_time"])
+        self.sph = float(cfg["real_seconds_per_hour"])
+        self.hold = float(cfg["prev_evening_hold_seconds"])
+        self._t0: Optional[float] = None
+        self._lock = threading.Lock()
+        self.session = "idle"
+        self._mono = time.monotonic
+
+    @property
+    def running(self) -> bool:
+        return self._t0 is not None
+
+    def start_play(self, seconds_per_hour: Optional[float] = None) -> None:
+        with self._lock:
+            if seconds_per_hour:
+                self.sph = float(seconds_per_hour)
+            self._t0 = self._mono()
+            self.session = uuid.uuid4().hex[:8]
+
+    def stop(self) -> None:
+        with self._lock:
+            self._t0 = None
+            self.session = "idle"
+
+    def phase(self) -> str:
+        if not self.running:
+            return "idle"
+        e = self._mono() - self._t0
+        if e < self.hold:
+            return "prev_evening"
+        return "ended" if self.now() >= dt.datetime.combine(self.date, self.end, KST) else "playing"
+
+    def now(self) -> dt.datetime:
+        start = dt.datetime.combine(self.date, self.start, KST)
+        if not self.running:
+            return start
+        e = self._mono() - self._t0
+        if e < self.hold:
+            return dt.datetime.combine(self.date - dt.timedelta(days=1), dt.time(19, 0), KST)
+        t = start + dt.timedelta(hours=(e - self.hold) / self.sph)
+        return min(t, dt.datetime.combine(self.date, self.end, KST))
+
+
+class DemoBundle:
+    def __init__(self, data_dir: Path, date: str):
+        p = data_dir / "demo" / f"{date}.json"
+        with open(p, encoding="utf-8") as f:
+            self.b = json.load(f)
+        self.date = dt.date.fromisoformat(self.b["date"])
+
+    @staticmethod
+    def available_label(now: dt.datetime) -> int:
+        """라벨 h = (h-1)~h시 평균. h시 정각에 공개된 것으로 본다."""
+        return now.hour
+
+
+class DemoAirRealtime:
+    def __init__(self, bundle: DemoBundle):
+        self.bundle = bundle
+
+    def ozone_today(self, gu: str, now: dt.datetime) -> OzoneSeries:
+        d = self.bundle.b["ozone"].get(gu)
+        if d is None or now.date() != self.bundle.date:
+            return OzoneSeries(gu, d["station"] if d else f"{gu} 도시대기측정소", now.date(), {}, provisional=False)
+        upto = DemoBundle.available_label(now)
+        labels = {int(h): v for h, v in d["o3"].items() if int(h) <= upto}
+        return OzoneSeries(gu, d["station"], self.bundle.date, labels, provisional=False)
+
+
+class DemoAirForecast:
+    def __init__(self, bundle: DemoBundle):
+        self.bundle = bundle
+
+    def ozone_tomorrow(self, now: dt.datetime) -> OzoneForecast:
+        f = self.bundle.b["forecast_for_date"]
+        if now.date() == self.bundle.date - dt.timedelta(days=1):
+            return OzoneForecast(f["ozone_grade"], f"{self.bundle.b['prev_date']} 19:00(재현)", f["method"])
+        return OzoneForecast(None, None, "데모 날짜의 다음날 자료는 재생 범위 밖")
+
+
+class DemoKmaShortForecast:
+    def __init__(self, bundle: DemoBundle):
+        self.bundle = bundle
+
+    def tomorrow_hourly(self, now: dt.datetime) -> HourlyForecast:
+        f = self.bundle.b["forecast_for_date"]
+        if now.date() != self.bundle.date - dt.timedelta(days=1):
+            return HourlyForecast({}, None, "재생 범위 밖")
+        w = self.bundle.b["weather"]
+        hours = {h: (w[str(h)]["ta"], w[str(h)]["rh"]) for h in range(10, 19) if str(h) in w}
+        return HourlyForecast(hours, f"{self.bundle.b['prev_date']} 17:00 발표분(재현)", f["method"])
+
+    def current_weather(self, now: dt.datetime) -> Weather:
+        if now.date() != self.bundle.date:
+            return Weather(None, None, None)
+        w = self.bundle.b["weather"]
+        for h in range(now.hour, 0, -1):
+            x = w.get(str(h))
+            if x and x["ta"] is not None:
+                return Weather(x["ta"], x["rh"], h)
+        return Weather(None, None, None)
+
+
+class DemoKmaWarning:
+    def __init__(self, bundle: DemoBundle):
+        self.bundle = bundle
+
+    def heat_warning(self, now: dt.datetime) -> HeatWarning:
+        hw = self.bundle.b["heat_warning"]
+        v = hw["value"] if now.date() == self.bundle.date else hw["prev"]
+        return HeatWarning(bool(v), hw["method"])

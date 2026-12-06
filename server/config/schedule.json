@@ -1,0 +1,6 @@
+{
+  "_설명": "실서비스 주기. 전날 알림은 매일 19시(KST)",
+  "forecast_alert_time": "19:00",
+  "realtime_poll_seconds": 600,
+  "demo_tick_seconds": 2
+}

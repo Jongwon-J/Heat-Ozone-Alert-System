@@ -1,0 +1,8 @@
+{
+  "_설명": "데모(과거 자료 재생) 설정. 날짜 선택 근거는 docs/app/결정대기.md 13번",
+  "date": "2024-06-14",
+  "start_time": "09:30",
+  "end_time": "18:30",
+  "real_seconds_per_hour": 20,
+  "prev_evening_hold_seconds": 6
+}

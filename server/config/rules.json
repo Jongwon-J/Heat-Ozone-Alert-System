@@ -1,0 +1,10 @@
+{
+  "_설명": "상태 판정·발령 규칙. 근거와 다른 선택지는 docs/app/결정대기.md 1~4번",
+  "ozone_ppm": 0.091,
+  "work_hours": [10, 18],
+  "release_until_label": 21,
+  "max_alerts_per_day": 2,
+  "alert_states": ["blind", "compound"],
+  "forecast_at_threshold_c": 33.0,
+  "forecast_ozone_grades": ["나쁨", "매우나쁨"]
+}

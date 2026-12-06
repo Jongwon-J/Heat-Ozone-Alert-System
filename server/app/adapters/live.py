@@ -1,0 +1,150 @@
+"""실제 어댑터(공공데이터포털 data.go.kr). APP_DATA_MODE=live 와 .env 키가 있을 때만 쓰인다.
+
+요청 형식은 docs/app/API_연동.md 참고. 키를 받기 전이라 실제 응답으로 검증하지 못했다(첫 연결 때 확인 필요).
+실패하면 예외를 밖으로 던지지 않고 '자료 없음'을 돌려준다(앱은 마지막 값 + 갱신 시각 표시).
+"""
+from __future__ import annotations
+
+import datetime as dt
+import logging
+import re
+from typing import Optional
+
+import httpx
+
+from .base import KST, HeatWarning, HourlyForecast, OzoneForecast, OzoneSeries, Weather
+
+log = logging.getLogger("app.live")
+
+AIR = "https://apis.data.go.kr/B552584/ArpltnInforInqireSvc"
+VILAGE = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0"
+WRN = "https://apis.data.go.kr/1360000/WthrWrnInfoService"
+SEOUL_NX, SEOUL_NY = 60, 127          # 기상청 격자: 서울특별시(중구 일대) — 동네예보 격자 엑셀 기준
+TIMEOUT = httpx.Timeout(8.0)
+
+
+def _get(url: str, params: dict) -> Optional[dict]:
+    try:
+        r = httpx.get(url, params=params, timeout=TIMEOUT)
+        r.raise_for_status()
+        return r.json()
+    except Exception as e:  # 키·네트워크·형식 오류 — 키 값이 섞이지 않게 URL은 남기지 않는다
+        log.warning("공공 API 호출 실패: %s (%s)", url.rsplit("/", 1)[-1], type(e).__name__)
+        return None
+
+
+def _items(js: Optional[dict]) -> list[dict]:
+    try:
+        items = js["response"]["body"]["items"]
+        if isinstance(items, dict):
+            items = items.get("item", [])
+        return items or []
+    except (TypeError, KeyError):
+        return []
+
+
+def _f(v) -> Optional[float]:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+class LiveAirRealtime:
+    def __init__(self, key: str):
+        self.key = key
+
+    def ozone_today(self, gu: str, now: dt.datetime) -> OzoneSeries:
+        js = _get(f"{AIR}/getMsrstnAcctoRltmMesureDnsty", {
+            "serviceKey": self.key, "returnType": "json", "numOfRows": 30, "pageNo": 1,
+            "stationName": gu, "dataTerm": "DAILY", "ver": "1.3"})
+        labels: dict[int, Optional[float]] = {}
+        for it in _items(js):
+            m = re.match(r"(\d{4}-\d{2}-\d{2}) (\d{2}):00", str(it.get("dataTime", "")))
+            if not m:
+                continue
+            day, hh = dt.date.fromisoformat(m.group(1)), int(m.group(2))
+            if hh == 24:
+                day, hh = day, 24
+            if day != now.date():
+                continue
+            flag = it.get("o3Flag")
+            labels[hh] = None if flag else _f(it.get("o3Value"))
+        return OzoneSeries(gu, f"{gu} 도시대기측정소", now.date(), labels, provisional=True)
+
+
+class LiveAirForecast:
+    def __init__(self, key: str):
+        self.key = key
+
+    def ozone_tomorrow(self, now: dt.datetime) -> OzoneForecast:
+        tomorrow = (now + dt.timedelta(days=1)).date().isoformat()
+        js = _get(f"{AIR}/getMinuDustFrcstDspth", {
+            "serviceKey": self.key, "returnType": "json", "numOfRows": 100, "pageNo": 1,
+            "searchDate": now.date().isoformat(), "InformCode": "O3"})
+        best = None
+        for it in _items(js):
+            if it.get("informData") != tomorrow:
+                continue
+            m = re.search(r"서울\s*:\s*(좋음|보통|나쁨|매우나쁨)", str(it.get("informGrade", "")))
+            if m and (best is None or str(it.get("dataTime")) > str(best[1])):
+                best = (m.group(1), it.get("dataTime"))
+        if best is None:
+            return OzoneForecast(None, None, "오존 예보 없음")
+        return OzoneForecast(best[0], str(best[1]), "에어코리아 대기질 예보")
+
+
+def _base(now: dt.datetime, slots: list[int], lag_min: int) -> tuple[str, str]:
+    t = now - dt.timedelta(minutes=lag_min)
+    cand = [h for h in slots if h <= t.hour]
+    if not cand:
+        t -= dt.timedelta(days=1)
+        cand = [max(slots)]
+    return t.strftime("%Y%m%d"), f"{max(cand):02d}00"
+
+
+class LiveKmaShortForecast:
+    def __init__(self, key: str):
+        self.key = key
+
+    def tomorrow_hourly(self, now: dt.datetime) -> HourlyForecast:
+        bd, bt = _base(now, [2, 5, 8, 11, 14, 17, 20, 23], 10)
+        js = _get(f"{VILAGE}/getVilageFcst", {
+            "serviceKey": self.key, "pageNo": 1, "numOfRows": 1000, "dataType": "JSON",
+            "base_date": bd, "base_time": bt, "nx": SEOUL_NX, "ny": SEOUL_NY})
+        tomorrow = (now + dt.timedelta(days=1)).strftime("%Y%m%d")
+        ta: dict[int, float] = {}
+        rh: dict[int, float] = {}
+        for it in _items(js):
+            if it.get("fcstDate") != tomorrow:
+                continue
+            h = int(str(it.get("fcstTime", "0000"))[:2])
+            if it.get("category") == "TMP":
+                ta[h] = _f(it.get("fcstValue"))
+            elif it.get("category") == "REH":
+                rh[h] = _f(it.get("fcstValue"))
+        hours = {h: (ta.get(h), rh.get(h)) for h in range(10, 19) if h in ta}
+        return HourlyForecast(hours, f"{bd} {bt} 발표", "기상청 단기예보")
+
+    def current_weather(self, now: dt.datetime) -> Weather:
+        bd, bt = _base(now, list(range(24)), 40)
+        js = _get(f"{VILAGE}/getUltraSrtNcst", {
+            "serviceKey": self.key, "pageNo": 1, "numOfRows": 20, "dataType": "JSON",
+            "base_date": bd, "base_time": bt, "nx": SEOUL_NX, "ny": SEOUL_NY})
+        v = {it.get("category"): _f(it.get("obsrValue")) for it in _items(js)}
+        return Weather(v.get("T1H"), v.get("REH"), int(bt[:2]) if v else None)
+
+
+class LiveKmaWarning:
+    def __init__(self, key: str):
+        self.key = key
+
+    def heat_warning(self, now: dt.datetime) -> HeatWarning:
+        js = _get(f"{WRN}/getPwnStatus", {"serviceKey": self.key, "pageNo": 1, "numOfRows": 10, "dataType": "JSON"})
+        items = _items(js)
+        if js is None:
+            return HeatWarning(False, "기상청 특보(받지 못함)", known=False)
+        text = " ".join(str(it.get("t6", "")) for it in items)
+        # 특보 현황 문장 예: "o 폭염주의보 : 서울(서울동남권, 서울동북권), ..."  → 폭염 줄에 '서울'이 있으면 특보 중
+        active = any("폭염" in line and "서울" in line for line in re.split(r"\s*o\s+", text))
+        return HeatWarning(active, "기상청 특보")
