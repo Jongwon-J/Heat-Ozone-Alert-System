@@ -78,6 +78,7 @@ class LiveAirRealtime:
         self._day: Optional[dt.date] = None
         self._labels: dict[str, dict[int, Optional[float]]] = {}
         self._backfilled: set[str] = set()
+        self._last_seen: dict[str, tuple[dt.date, int, float]] = {}   # 구 → 마지막 측정(전날 포함, 화면 표시용)
         self.last_calls: dict[str, int] = {}   # 마지막 갱신에서 부른 횟수(확인·테스트용)
 
     def _station_daily(self, gu: str) -> Optional[list[dict]]:
@@ -89,7 +90,12 @@ class LiveAirRealtime:
     def _merge(self, gu: str, it: dict, today: dt.date, keep: bool = False) -> bool:
         """keep=True(앞 시간 채우기)면 이미 받은 시간은 덮어쓰지 않는다."""
         t = _parse_time(it.get("dataTime"))
-        if not t or t[0] != today:
+        if not t:
+            return False
+        v = _o3(it)
+        if v is not None and (gu not in self._last_seen or t[:2] >= self._last_seen[gu][:2]):
+            self._last_seen[gu] = (t[0], t[1], v)
+        if t[0] != today:
             return False
         got = self._labels.setdefault(gu, {})
         if not (keep and t[1] in got):
@@ -129,7 +135,7 @@ class LiveAirRealtime:
                             self._merge(gu, it, today, keep=True)
             self.last_calls = calls
             return {gu: OzoneSeries(gu, f"{self.STATIONS[gu]} 도시대기측정소", today,
-                                    dict(self._labels.get(gu, {})), provisional=True) for gu in GU_LIST}
+                                    dict(self._labels.get(gu, {})), provisional=True, fallback=self._last_seen.get(gu)) for gu in GU_LIST}
 
     def ozone_today(self, gu: str, now: dt.datetime) -> OzoneSeries:
         return self.ozone_all(now)[gu]

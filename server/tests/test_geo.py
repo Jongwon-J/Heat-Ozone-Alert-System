@@ -91,3 +91,25 @@ def test_car_route_parses_kakao_response(monkeypatch):
     r = routes.CarRouter("k", 366.7).route((185000.0, 549000.0), {"lat": 37.56, "lon": 126.86})
     assert r["coords"] == [[37.55, 126.85], [37.56, 126.86]] and r["distance_m"] == 1500 and r["minutes"] == 4 and r["provisional"]
     assert seen["headers"]["Authorization"] == "KakaoAK k"
+
+
+def test_stale_fallback_shown_but_not_used_for_alerts():
+    import datetime as dt
+    from app.adapters.base import OzoneSeries
+    from app.core import alerts
+    s = OzoneSeries("강서구", "강서구 도시대기측정소", dt.date(2026, 7, 2), {}, provisional=True,
+                    fallback=(dt.date(2026, 7, 1), 23, 0.012))
+    assert s.latest()[1] is None                 # 오늘 값 없음 → 판정 대상 아님
+    rules = {"ozone_ppm": 0.091, "work_hours": [11, 18], "release_until_label": 19, "max_alerts_per_day": 2, "alert_states": ["blind", "compound"]}
+    assert alerts.scan("강서구", s.date, s.labels, False, rules) == []
+
+
+def test_demo_delay_marks_stale_and_keeps_latest(client):
+    m = client.post("/v1/demo/seek", json={"time": "15:00", "delay_hours": 4})
+    assert m.status_code == 200
+    it = client.get("/v1/status", params={"gu": "강서구"}).json()["items"][0]
+    assert it["ozone"]["label_hour"] == 11 and it["ozone"]["stale"] is True and it["ozone"]["date"] == "2024-06-14"
+    client.post("/v1/demo/seek", json={"time": "15:00"})
+    it = client.get("/v1/status", params={"gu": "강서구"}).json()["items"][0]
+    assert it["ozone"]["label_hour"] == 15 and it["ozone"]["stale"] is False
+    client.post("/v1/demo/stop")

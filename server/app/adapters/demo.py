@@ -78,10 +78,12 @@ class DemoBundle:
             self.b = json.load(f)
         self.date = dt.date.fromisoformat(self.b["date"])
 
+    delay_hours = 0   # 데모 전용: 측정값이 N시간 늦게 들어오는 상황 재현(0 = 평소)
+
     @staticmethod
     def available_label(now: dt.datetime) -> int:
-        """라벨 h = (h-1)~h시 평균. h시 정각에 공개된 것으로 본다."""
-        return now.hour
+        """라벨 h = (h-1)~h시 평균. h시 정각에 공개된 것으로 본다(데모 측정 지연을 켜면 그만큼 늦게)."""
+        return now.hour - DemoBundle.delay_hours
 
 
 class DemoAirRealtime:

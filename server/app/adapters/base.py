@@ -20,6 +20,8 @@ class OzoneSeries:
     date: dt.date
     labels: dict[int, Optional[float]]
     provisional: bool            # 실시간(미확정) 자료면 True
+    # 오늘 값이 하나도 없을 때 화면에만 보여 줄 마지막 측정(날짜, 라벨, ppm). 발령·해제 판정(labels)에는 넣지 않는다.
+    fallback: Optional[tuple[dt.date, int, float]] = None
 
     def latest(self) -> tuple[Optional[int], Optional[float]]:
         for h in sorted(self.labels, reverse=True):

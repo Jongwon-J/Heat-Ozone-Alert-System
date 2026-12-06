@@ -7,7 +7,8 @@ export type GuStatus = {
   state_label: string;
   headline: string;
   subline: string;
-  ozone: { ppm: number | null; grade: string | null; label_hour: number | null; station: string };
+  // date: 측정 날짜(오늘 값이 없으면 마지막 측정 날), stale: 측정 후 2시간이 넘은 값(화면 표시만, 발령·해제 판정에 안 씀)
+  ozone: { ppm: number | null; grade: string | null; label_hour: number | null; station: string; date?: string | null; stale?: boolean };
   alert_active: boolean;
   alerts_today: number;
   provisional: boolean;

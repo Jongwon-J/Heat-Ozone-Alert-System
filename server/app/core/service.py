@@ -15,6 +15,8 @@ from . import alerts, forecast, messages
 from .devices import DeviceStore, send_expo
 from .shelters import ShelterIndex
 from .routes import CarRouter, WalkRouter
+
+STALE_HOURS = 2   # 측정 시각(라벨 끝)에서 2시간이 넘으면 '오래된 값'(보통 정시 후 15분 안에 공개, 결정대기 29번)
 from .status import STATE_LABEL, classify, feels_like, ozone_grade_word
 
 log = logging.getLogger("app.service")
@@ -113,6 +115,14 @@ class Service:
     def _gu_state(self, gu: str, now: dt.datetime, warning) -> dict:
         series = self._series(gu, now)
         label, o3 = series.latest()
+        m_date = series.date
+        if o3 is None and series.fallback:         # 오늘 값이 없으면(밤 등) 마지막 측정을 보여 준다
+            m_date, label, o3 = series.fallback
+        stale = False
+        if o3 is not None and label is not None:
+            measured = dt.datetime.combine(m_date, dt.time()) + dt.timedelta(hours=label)
+            stale = (now.replace(tzinfo=None) - measured) > dt.timedelta(hours=STALE_HOURS)
+        # 색·상태 이름은 최근 측정값 기준(오래된 값이면 화면에 '오래된 값' 표시). 발령·해제 판정은 아래 scan(오늘 값만) 그대로
         state = classify(o3, warning.active, self.rules["ozone_ppm"])
         evs = alerts.scan(gu, series.date, series.labels, warning.active, self.rules, self.session)
         subline = messages.SUBLINE[state]
@@ -121,7 +131,8 @@ class Service:
         return {
             "gu": gu, "state": state, "state_label": STATE_LABEL[state],
             "headline": messages.HEADLINE[state], "subline": subline,
-            "ozone": {"ppm": o3, "grade": ozone_grade_word(o3), "label_hour": label, "station": series.station},
+            "ozone": {"ppm": o3, "grade": ozone_grade_word(o3), "label_hour": label, "station": series.station,
+                      "date": str(m_date) if o3 is not None else None, "stale": stale},
             "alert_active": alerts.is_active(evs), "alerts_today": sum(e.kind == "issue" for e in evs),
             "provisional": series.provisional,
         }

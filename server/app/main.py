@@ -229,6 +229,8 @@ def demo_start(req: DemoReq = DemoReq(), x_demo_key: Optional[str] = Header(None
             svc.use_demo_date(req.date)
         except ValueError:
             raise HTTPException(400, f"데모 날짜가 아니에요: {req.date}")
+    from .adapters.demo import DemoBundle
+    DemoBundle.delay_hours = 0
     svc.clock.start_play(req.seconds_per_hour)
     return svc.meta()
 
@@ -236,6 +238,7 @@ def demo_start(req: DemoReq = DemoReq(), x_demo_key: Optional[str] = Header(None
 class SeekReq(BaseModel):
     time: str = Field(pattern=r"^(09|1[0-9]):[0-5][0-9]$")
     date: Optional[str] = None
+    delay_hours: int = Field(0, ge=0, le=6)    # 데모 전용: 측정 지연 재현(화면의 '오래된 값' 확인용)
 
 
 @app.post("/v1/demo/seek")
@@ -246,6 +249,8 @@ def demo_seek(req: SeekReq, x_demo_key: Optional[str] = Header(None)):
             svc.use_demo_date(req.date)
         except ValueError:
             raise HTTPException(400, f"데모 날짜가 아니에요: {req.date}")
+    from .adapters.demo import DemoBundle
+    DemoBundle.delay_hours = req.delay_hours
     svc.clock.seek(req.time)
     return svc.meta()
 
