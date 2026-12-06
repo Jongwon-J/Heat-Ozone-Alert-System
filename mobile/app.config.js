@@ -17,5 +17,6 @@ function fromEnvFile(name) {
 
 module.exports = ({ config }) => ({
   ...config,
-  extra: { ...(config.extra || {}), kakaoJsKey: process.env.EXPO_PUBLIC_KAKAO_JS_KEY || fromEnvFile('EXPO_PUBLIC_KAKAO_JS_KEY') },
+  // KAKAO_MAP_OFF=1이면 키를 넣지 않는다(대체 SVG 지도 확인용)
+  extra: { ...(config.extra || {}), kakaoJsKey: process.env.KAKAO_MAP_OFF === '1' ? '' : process.env.EXPO_PUBLIC_KAKAO_JS_KEY || fromEnvFile('EXPO_PUBLIC_KAKAO_JS_KEY') },
 });

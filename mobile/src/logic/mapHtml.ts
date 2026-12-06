@@ -17,6 +17,7 @@ export type MapData = {
   me?: LatLon | null;
   route?: { coords: LatLon[]; dashed?: boolean; note?: string } | null;
   interactive?: boolean;
+  pad?: [number, number, number, number];   // 위·오른쪽·아래·왼쪽 여백(px): 아래 시트가 가리는 만큼
   accent: string;
   polyOpacity: number;
 };
@@ -28,14 +29,16 @@ export type MapMsg =
   | { type: 'map' }
   | { type: 'log'; msg: string };
 
-/** 상태 아이콘(lucide와 같은 선): 색만으로 구분하지 않도록 구 가운데에 작은 아이콘 */
-const ICON_PATHS: Record<StateKey, string> = {
-  safe: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
-  heat: '<path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/>',
-  blind: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
-  compound: '<path d="M12 16h.01"/><path d="M12 8v4"/><path d="M15.31 2a2 2 0 0 1 1.42.59l4.68 4.68A2 2 0 0 1 22 8.69v6.62a2 2 0 0 1-.59 1.42l-4.68 4.68a2 2 0 0 1-1.42.59H8.69a2 2 0 0 1-1.42-.59l-4.68-4.68A2 2 0 0 1 2 15.31V8.69a2 2 0 0 1 .59-1.42l4.68-4.68A2 2 0 0 1 8.69 2z"/>',
-  unknown: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+/** 상태 아이콘(lucide와 같은 선, 24칸 기준 path): 색만으로 구분하지 않도록 구 가운데에 작은 아이콘. SVG 대체 지도도 같이 쓴다. */
+const RING = 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0';
+export const ICON_D: Record<StateKey, string[]> = {
+  safe: [RING, 'm9 12 2 2 4-4'],
+  heat: ['M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z'],
+  blind: ['m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3', 'M12 9v4', 'M12 17h.01'],
+  compound: ['M12 16h.01', 'M12 8v4', 'M15.31 2a2 2 0 0 1 1.42.59l4.68 4.68A2 2 0 0 1 22 8.69v6.62a2 2 0 0 1-.59 1.42l-4.68 4.68a2 2 0 0 1-1.42.59H8.69a2 2 0 0 1-1.42-.59l-4.68-4.68A2 2 0 0 1 2 15.31V8.69a2 2 0 0 1 .59-1.42l4.68-4.68A2 2 0 0 1 8.69 2z'],
+  unknown: [RING, 'M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3', 'M12 17h.01'],
 };
+const ICON_PATHS = Object.fromEntries(Object.entries(ICON_D).map(([k, ds]) => [k, ds.map((d) => `<path d="${d}"/>`).join('')]));
 
 export function mapHtml(key: string): string {
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
@@ -50,7 +53,7 @@ html,body,#m{margin:0;padding:0;width:100%;height:100%;background:#EDF1F6;font-f
 .tag:after{content:'';position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:#1F5FD6}
 .tag.sel{background:#141A24}.tag.sel:after{border-top-color:#141A24}
 .tag.min{font-size:0;padding:0;width:12px;height:12px}
-.ic{width:24px;height:24px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(20,26,36,.25);pointer-events:none}
+.ic{width:24px;height:24px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(20,26,36,.25);cursor:pointer}
 .note{padding:4px 8px;border-radius:8px;background:#fff;color:#556170;font-size:12px;border:1px solid #C3CCD7;white-space:nowrap}
 </style></head><body><div id="m"></div><script>
 var RN=window.ReactNativeWebView;
@@ -58,7 +61,22 @@ function send(o){var s=JSON.stringify(o);if(RN)RN.postMessage(s);else if(parent!
 window.onerror=function(m){send({type:'log',msg:String(m)});};
 var _e=console.error;console.error=function(){send({type:'log',msg:Array.prototype.slice.call(arguments).join(' ')});_e.apply(console,arguments);};
 var ICONS=${JSON.stringify(ICON_PATHS)};
-var map=null,K=null,objs=[],lastView=null,pending=null,ok=false;
+var map=null,K=null,objs=[],lastView=null,lastFit=null,pending=null,ok=false;
+/* 화면 크기가 정해진 뒤 맞춘다(처음엔 iframe·WebView 크기가 0일 수 있음) */
+function fitView(d){if(!map||!d)return;map.relayout();
+ var P=d.pad||[36,24,12,24];
+ if(d.fit&&d.fit.length>1){var b=new K.LatLngBounds();d.fit.forEach(function(p){b.extend(LL(p));});map.setBounds(b,P[0],P[1],P[2],P[3]);
+   /* setBounds가 한 단계 덜 확대할 때가 있어, 모든 점이 화면 안에 남는 데까지 한 단계씩 더 확대해 본다 */
+   var sw=b.getSouthWest(),ne=b.getNorthEast(),W=innerWidth,H=innerHeight;
+   function fits(){var pr=map.getProjection(),a=pr.containerPointFromCoords(sw),c=pr.containerPointFromCoords(ne);
+     return a.x>=P[3]-1&&c.x<=W-P[1]+1&&c.y>=P[0]-1&&a.y<=H-P[2]+1;}
+   function place(){/* 여백을 뺀 영역의 가운데에 오게 */var pr=map.getProjection(),a=pr.containerPointFromCoords(sw),c=pr.containerPointFromCoords(ne);
+     var mx=(a.x+c.x)/2,my=(a.y+c.y)/2,tx=(P[3]+W-P[1])/2,ty=(P[0]+H-P[2])/2;
+     map.setCenter(pr.coordsFromContainerPoint(new K.Point(W/2+(mx-tx),H/2+(my-ty))));}
+   place();
+   for(var i=0;i<3;i++){var lv=map.getLevel();if(lv<=1)break;map.setLevel(lv-1);place();if(!fits()){map.setLevel(lv);place();break;}}}
+ else if(d.center){map.setLevel(d.level||5);map.setCenter(LL(d.center));}}
+window.addEventListener('resize',function(){fitView(lastFit);setTimeout(declutter,60);});
 function LL(p){return new K.LatLng(p[0],p[1]);}
 function clear(){objs.forEach(function(o){o.setMap(null);});objs=[];}
 function overlay(pos,html,click,z,yAnchor){var el=document.createElement('div');el.innerHTML=html;var node=el.firstChild;
@@ -71,16 +89,14 @@ function draw(d){
  (d.polys||[]).forEach(function(p){p.rings.forEach(function(r){
    var g=new K.Polygon({map:map,path:r.map(LL),strokeWeight:p.selected?3:1.5,strokeColor:p.selected?'#141A24':'#ffffff',strokeOpacity:1,fillColor:p.fill,fillOpacity:d.polyOpacity});
    objs.push(g);K.event.addListener(g,'click',function(){send({type:'gu',gu:p.gu});});});
-   overlay(p.c,'<div class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="'+p.iconColor+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+ICONS[p.icon]+'</svg></div>',null,2);});
+   overlay(p.c,'<div class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="'+p.iconColor+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+ICONS[p.icon]+'</svg></div>',function(){send({type:'gu',gu:p.gu});},2);});
  if(d.route&&d.route.coords.length>1){var line=new K.Polyline({map:map,path:d.route.coords.map(LL),strokeWeight:6,strokeColor:d.accent,strokeOpacity:.9,strokeStyle:d.route.dashed?'shortdash':'solid'});objs.push(line);
    if(d.route.note){var c=d.route.coords,mid=[(c[0][0]+c[c.length-1][0])/2,(c[0][1]+c[c.length-1][1])/2];overlay(mid,'<div class="note">'+d.route.note+'</div>',null,5);}}
  (d.pins||[]).forEach(function(p){var cls=(p.closed?' closed':'')+(p.selected?' sel':'');
    if(p.hi&&p.label)overlay([p.lat,p.lon],'<div class="tag'+(p.selected?' sel':'')+'" data-z="'+(p.selected?99:(p.z||8))+'">'+p.label+'</div>',function(){send({type:'pin',id:p.id});},p.selected?30:(p.z||8),1);
    else overlay([p.lat,p.lon],'<div class="pin'+cls+'"></div>',function(){send({type:'pin',id:p.id});},p.selected?9:4);});
  if(d.me)overlay(d.me,'<div class="me"></div>',null,10);
- if(d.viewKey!==lastView){lastView=d.viewKey;
-   if(d.fit&&d.fit.length>1){var b=new K.LatLngBounds();d.fit.forEach(function(p){b.extend(LL(p));});map.setBounds(b,36,24,12,24);}
-   else if(d.center){map.setLevel(d.level||5);map.setCenter(LL(d.center));}}
+ if(d.viewKey!==lastView){lastView=d.viewKey;lastFit=d;fitView(d);}
  setTimeout(declutter,60);
 }
 /* 이름표가 겹치면 순위가 낮은 쪽을 작은 점으로 줄인다(가까운 곳이 몰려 있을 때) */

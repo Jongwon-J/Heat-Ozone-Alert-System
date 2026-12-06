@@ -1,158 +1,280 @@
-/** 지도: 25개 구 상태(전체 / 오존 / 폭염). 고른 구 요약을 지도 위에. 오존 나쁨은 빗금, 폭염+오존은 교차 빗금(색만으로 전달하지 않기). */
+/**
+ * 지도: 카카오 지도 위 25개 구를 상태색(반투명) + 상태 아이콘으로. 전체/오존/폭염 바꾸기, 범례 다섯 칸(정보 없음 포함).
+ * 구를 누르면 확대 + 아래 시트(구 요약·쉼터), 쉼터 핀을 누르면 경로(도보: 보행망 최단경로, 차: 카카오 길찾기).
+ * 카카오 지도를 못 쓰면 SVG 구 지도로 대신한다.
+ */
 import { router } from 'expo-router';
-import React, { useMemo, useState } from 'react';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { G, Path, Rect } from 'react-native-svg';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { api } from '../../api/endpoints';
-import type { GuStatus, StatusResponse } from '../../api/types';
-import seoul from '../../assets/seoul_gu.json';
+import type { GuStatus, RouteResponse, Shelter, StatusResponse, TravelMode } from '../../api/types';
+import guLL from '../../assets/seoul_gu_ll.json';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
-import { Icon } from '../../components/Icon';
-import { ErrorBox, StaleNote } from '../../components/Notice';
-import { ScreenTitle } from '../../components/Section';
+import { Icon, IconCircle } from '../../components/Icon';
+import { KakaoMap } from '../../components/KakaoMap';
+import { ErrorBox } from '../../components/Notice';
 import { Screen } from '../../components/Screen';
+import { Badge, ScreenTitle } from '../../components/Section';
 import { Segmented } from '../../components/Segmented';
+import { SvgGuMap } from '../../components/SvgGuMap';
+import { Toggle } from '../../components/Toggle';
 import { Txt } from '../../components/Txt';
-import { feelsLike, isAlertState, measuredAt, ozoneWord, STATE_ICON } from '../../logic/status';
+import type { LatLon, MapData } from '../../logic/mapHtml';
+import { LEGEND, layerKey, measuredCaption, type Layer } from '../../logic/mapLayer';
+import { STATE_ICON } from '../../logic/status';
+import { distanceText, hoursText, shelterName } from '../../logic/travel';
 import { useCachedFetch } from '../../state/cache';
 import { useLive } from '../../state/live';
+import { usePlace } from '../../state/place';
+import { openRoute } from '../../state/route';
 import { useSettings } from '../../state/settings';
-import { mapFill, mapFillOpacity, radius, screenPad, space, StateKey, stroke, touch, useTheme } from '../../theme';
+import { mapFill, mapFillOpacity, radii, shadow, space, useTheme } from '../../theme';
 
-type Layer = 'overlap' | 'ozone' | 'heat';
+type Gu = { gu: string; rings: LatLon[][]; c: LatLon; bbox: number[] };
+const GUS = guLL.items as unknown as Gu[];
+// 서울 전체: 25개 구 경계 상자를 합친 범위
+const SEOUL_FIT: LatLon[] = [
+  [Math.min(...GUS.map((g) => g.bbox[0])), Math.min(...GUS.map((g) => g.bbox[1]))],
+  [Math.max(...GUS.map((g) => g.bbox[2])), Math.max(...GUS.map((g) => g.bbox[3]))],
+];
 
-/** react-native-svg 웹은 onPress를 DOM에 넘겨 경고가 나므로 웹에서는 onClick */
-const pressProps = (fn: () => void) => (Platform.OS === 'web' ? { onClick: fn } : { onPress: fn }) as { onPress?: () => void };
+type RouteState = { status: 'idle' | 'loading' | 'done'; r?: RouteResponse | null; mode: TravelMode };
 
 export default function MapScreen() {
-  const { s, update } = useSettings();
+  const { s } = useSettings();
   const { tick, meta } = useLive();
   const { c, s: pal } = useTheme();
-  const { width } = useWindowDimensions();
+  const place = usePlace();
   const [layer, setLayer] = useState<Layer>('overlap');
-  const [sel, setSel] = useState<string | null>(s.gu);
+  const [sel, setSel] = useState<string | null>(null);
+  const [shelters, setShelters] = useState<Shelter[]>([]);
+  const [pin, setPin] = useState<Shelter | null>(null);
+  const [route, setRoute] = useState<RouteState>({ status: 'idle', mode: s.travelMode });
+  const [failed, setFailed] = useState(false);
+  const [sheetH, setSheetH] = useState(0);
   const demoRunning = !!meta?.demo?.running;
   const st = useCachedFetch<StatusResponse>('status:all', () => api.status(), demoRunning ? tick : Math.floor(tick / 5));
   const byGu = useMemo(() => Object.fromEntries((st.data?.items ?? []).map((i) => [i.gu, i])) as Record<string, GuStatus>, [st.data]);
   const warn = !!st.data?.heat_warning.active;
+  const caption = st.data ? measuredCaption(st.data.items, st.data.as_of.slice(0, 10)) : null;
+  const me = place.status === 'ok' && place.pos ? ([place.pos.lat, place.pos.lon] as LatLon) : null;
 
-  const keyOf = (g?: GuStatus): StateKey => {
-    if (!g) return 'unknown';
-    if (layer === 'overlap') return g.state;
-    if (layer === 'ozone') return g.ozone.grade == null ? 'unknown' : g.state === 'blind' || g.state === 'compound' ? 'blind' : 'safe';
-    return warn ? 'heat' : 'safe';
+  // 구를 고르면 그 구 쉼터를 불러와 핀으로
+  useEffect(() => {
+    setPin(null);
+    setShelters([]);
+    if (!sel) return;
+    let alive = true;
+    api.byGu(sel).then((r) => alive && setShelters(r.items)).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [sel]);
+
+  // 핀을 고르면 경로(내 위치 칸 번호 + 쉼터 번호만 보냄)
+  const loadRoute = (it: Shelter, mode: TravelMode) => {
+    setRoute({ status: place.cell ? 'loading' : 'done', r: null, mode });
+    if (!place.cell) return;
+    api.route(mode, place.cell, it.id)
+      .then((r) => setRoute((p) => (p.mode === mode ? { status: 'done', r, mode } : p)))
+      .catch(() => setRoute((p) => (p.mode === mode ? { status: 'done', r: null, mode } : p)));
   };
-  const fill = (k: StateKey) => mapFill[k];
-  const [allOpen, setAllOpen] = useState(false);
-  const w = Math.min(width - screenPad * 2, 520);
-  const h = (w * seoul.height) / seoul.width;
-  const cur = sel ? byGu[sel] : undefined;
-  const alertItems = (st.data?.items ?? []).filter((i) => isAlertState(i.state));
+  const pickPin = (id: number) => {
+    const it = shelters.find((x) => x.id === id);
+    if (!it) return;
+    setPin(it);
+    loadRoute(it, route.mode);
+  };
 
-  // 범례는 위험이 큰 순, 이름은 상태 이름과 같게
-  const legend: { k: StateKey; t: string }[] =
-    layer === 'overlap'
-      ? [{ k: 'compound', t: '폭염 특보 · 오존 나쁨' }, { k: 'blind', t: '오존 나쁨' }, { k: 'heat', t: '폭염 특보' }, { k: 'safe', t: '안전' }]
-      : layer === 'ozone'
-        ? [{ k: 'blind', t: '오존 나쁨 이상' }, { k: 'safe', t: '오존 보통 이하' }]
-        : [{ k: 'heat', t: '폭염 특보' }, { k: 'safe', t: '특보 없음' }];
-  // 측정소 값이 빠진 구가 있을 때만 '측정값 없음'을 범례에 더한다
-  if (st.data && layer !== 'heat' && st.data.items.some((i) => keyOf(i) === 'unknown')) legend.push({ k: 'unknown', t: '측정값 없음' });
+  const data = useMemo<MapData>(() => {
+    const g = sel ? GUS.find((x) => x.gu === sel) : null;
+    const r = route.r;
+    let line: MapData['route'] = null;
+    if (pin && me) {
+      if (r?.available && r.coords?.length) line = { coords: r.coords, dashed: false };
+      else if (route.status === 'done' && route.mode === 'walk') line = { coords: [me, [pin.lat, pin.lon]], dashed: true, note: '실제 경로 아님' };
+    }
+    return {
+      // 경로가 있으면 경로, 없으면(차 경로 실패 등) 내 위치와 쉼터, 그다음 구, 서울 전체
+      viewKey: `${pin ? `pin:${pin.id}:${route.mode}:${line ? (line.dashed ? 'd' : 'r') : 'n'}` : g ? `gu:${g.gu}` : 'seoul'}:${sheetH}`,
+      fit: pin && line ? line.coords
+        : pin ? (me ? [me, [pin.lat, pin.lon]] : [[pin.lat - 0.003, pin.lon - 0.004], [pin.lat + 0.003, pin.lon + 0.004]])
+          : g ? [[g.bbox[0], g.bbox[1]], [g.bbox[2], g.bbox[3]]] : SEOUL_FIT,
+      polys: GUS.map((x) => {
+        const k = layerKey(byGu[x.gu], layer, warn);
+        return { gu: x.gu, rings: x.rings, c: x.c, fill: mapFill[k], icon: k, iconColor: pal[k].fg, selected: x.gu === sel };
+      }).filter((p) => !sel || !pin || p.gu === sel),
+      pins: shelters.map((x) => ({ id: x.id, lat: x.lat, lon: x.lon, closed: x.open_now === false, selected: pin?.id === x.id,
+        hi: pin?.id === x.id, label: pin?.id === x.id ? shelterName(x.name) : undefined })),
+      pad: sel ? [24, 24, sheetH + 24, 24] : [24, 16, 96, 16],
+      me, route: line, interactive: true, accent: c.accent, polyOpacity: sel ? mapFillOpacity - 0.2 : mapFillOpacity,
+    };
+  }, [sel, pin, route, shelters, byGu, layer, warn, sheetH, me?.[0], me?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const cur = sel ? byGu[sel] : undefined;
+  // 시트 목록: 내 위치가 있으면 가까운 순(직선, 목록 순서용), 없으면 지금 열린 곳부터
+  const nearFirst = useMemo(() => {
+    if (!me) return shelters;
+    const k = Math.cos((me[0] * Math.PI) / 180);
+    const d = (x: Shelter) => (x.lat - me[0]) ** 2 + ((x.lon - me[1]) * k) ** 2;
+    return [...shelters].sort((a, b) => d(a) - d(b));
+  }, [shelters, me?.[0], me?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+  const alerts = (st.data?.items ?? []).filter((i) => i.state === 'blind' || i.state === 'compound').map((i) => i.gu);
+  const toggle = (
+    <Segmented label="지도에 보여 줄 것" value={layer} onChange={setLayer}
+      items={[{ key: 'overlap', label: '전체' }, { key: 'ozone', label: '오존' }, { key: 'heat', label: '폭염' }]} />
+  );
+
+  if (failed) {
+    // 대체: SVG 구 지도(스크롤 화면)
+    return (
+      <Screen>
+        <ScreenTitle title="서울 지도" sub={caption ?? undefined} />
+        {toggle}
+        {!st.data && st.error ? <ErrorBox title="지도를 못 불러왔어요" body="인터넷 연결을 확인해 주세요" onRetry={st.reload} /> : null}
+        {cur && st.data ? (
+          <>
+            <GuSummary g={cur} data={st.data} onClose={() => setSel(null)} />
+            <Button small icon="Building2" label={`${cur.gu} 쉼터 목록`} onPress={() => router.push({ pathname: '/shelters', params: { gu: cur.gu } })} />
+          </>
+        ) : <Txt tone="sub">구를 누르면 그 구 상태가 나와요</Txt>}
+        <SvgGuMap byGu={byGu} layer={layer} warn={warn} sel={sel} onPick={setSel} />
+        <Legend />
+      </Screen>
+    );
+  }
 
   return (
-    <Screen>
-      <ScreenTitle title="서울 지도" right={cur ? <Txt tone="sub">{measuredAt(cur.ozone.label_hour)}</Txt> : null} />
-      <Segmented label="지도에 보여 줄 것" value={layer} onChange={setLayer}
-        items={[{ key: 'overlap', label: '전체' }, { key: 'ozone', label: '오존' }, { key: 'heat', label: '폭염' }]} />
-
-      {!st.data && st.error ? <ErrorBox title="지도를 못 불러왔어요" body="인터넷 연결을 확인해 주세요" onRetry={st.reload} /> : null}
-      {st.stale ? <StaleNote savedAt={st.savedAt} onRetry={st.reload} /> : null}
-
-      {cur && st.data ? (
-        <Card style={{ gap: space.sm }}>
-          <View accessible accessibilityLiveRegion="polite" accessibilityLabel={`${cur.gu}${cur.gu === s.gu ? ', 내 구' : ''}, ${cur.state_label}. ${ozoneWord(cur.ozone.grade)}, ${feelsLike(st.data.weather.feels_like_c)}, 폭염 특보 ${warn ? '발령 중' : '없음'}`} style={{ gap: space.sm }}>
-          <View style={styles.row}>
-            <Icon name={STATE_ICON[cur.state]} color={pal[cur.state].fg} size={24} />
-            <Txt v="label" color={pal[cur.state].fg}>{cur.state_label}</Txt>
+    <Screen scroll={false}>
+      <ScreenTitle title="서울 지도" sub={caption ?? undefined} />
+      {toggle}
+      <View style={[styles.mapWrap, { backgroundColor: c.surface }]}>
+        <KakaoMap data={data} style={StyleSheet.absoluteFill} onFail={() => setFailed(true)}
+          a11yLabel={`서울 구별 상태 지도. ${alerts.length ? `주의가 필요한 구: ${alerts.join(', ')}` : '주의가 필요한 구 없음'}`}
+          onMsg={(m) => {
+            if (m.type === 'gu') {
+              if (pin) return;
+              setSel(m.gu);
+            }
+            if (m.type === 'pin') pickPin(m.id);
+          }} />
+        {!sel ? <View style={styles.legendBox} pointerEvents="none"><Legend compact /></View> : null}
+        {sel && st.data ? (
+          <View style={[styles.sheet, { backgroundColor: c.card }, shadow]} onLayout={(e) => setSheetH(Math.round(e.nativeEvent.layout.height))}>
+            {pin ? (
+              <PinSheet it={pin} route={route} hasPos={!!place.cell} onBack={() => setPin(null)}
+                onMode={(m) => loadRoute(pin, m)} onOpen={() => openRoute(pin, place.pos, route.mode)} />
+            ) : cur ? (
+              <>
+                <GuSummary g={cur} data={st.data} onClose={() => setSel(null)} flat />
+                <Txt v="caption" tone="sub" style={{ marginTop: space.sm }}>{shelters.length ? `쉼터 ${shelters.length}곳 · 핀을 누르면 경로가 나와요` : '쉼터 불러오는 중…'}</Txt>
+                <ScrollView style={{ maxHeight: 88 }}>
+                  {nearFirst.slice(0, 12).map((x) => (
+                    <Pressable key={x.id} accessibilityRole="button" onPress={() => pickPin(x.id)} style={[styles.shRow, { borderBottomColor: c.line }]}>
+                      <Icon name="Building2" color={x.open_now === false ? c.disabled : c.accent} size={18} />
+                      <Txt numberOfLines={1} style={{ flex: 1 }} color={x.open_now === false ? c.textSub : c.text}>{shelterName(x.name)}</Txt>
+                      {x.open_now === false ? <Badge label="닫힘" /> : null}
+                    </Pressable>
+                  ))}
+                </ScrollView>
+                <Button small label={`${cur.gu} 쉼터 목록`} onPress={() => router.push({ pathname: '/shelters', params: { gu: cur.gu } })} />
+              </>
+            ) : null}
           </View>
-          <Txt v="heading">{cur.gu === s.gu ? `내 구 · ${cur.gu}` : cur.gu}</Txt>
-          <Txt>{`${ozoneWord(cur.ozone.grade)} · ${feelsLike(st.data.weather.feels_like_c)} · 폭염 특보 ${warn ? '발령 중' : '없음'}`}</Txt>
-          </View>
-          <View style={styles.cardBtns}>
-            <View style={{ flex: 1 }}>
-              <Button kind="secondary" icon="Building2" label={`${cur.gu} 쉼터 보기`} onPress={() => router.push({ pathname: '/shelters', params: { gu: cur.gu } })} />
-            </View>
-            {cur.gu !== s.gu ? <Button kind="secondary" label="내 구로" onPress={() => update({ gu: cur.gu })} /> : null}
-          </View>
-        </Card>
-      ) : (
-        <Txt tone="sub">구를 누르면 그 구 상태가 나와요</Txt>
-      )}
-
-      {/* 지도 그림은 스크린리더에서 숨기고, 아래 '모든 구' 목록으로 같은 내용을 제공 */}
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Svg width={w} height={h} viewBox={`0 0 ${seoul.width} ${seoul.height}`}>
-          {seoul.items.map((it) => {
-            const k = keyOf(byGu[it.gu]);
-            return (
-              <G key={it.gu} {...pressProps(() => setSel(it.gu))}>
-                <Path d={it.d} fill={fill(k)} fillOpacity={mapFillOpacity + 0.35} stroke={c.card} strokeWidth={3} />
-              </G>
-            );
-          })}
-          {/* 선택 구 외곽선은 맨 마지막에 흰 굵은 선 + 진한 선 이중으로 */}
-          {seoul.items.filter((it) => it.gu === sel).map((it) => (
-            <G key="sel">
-              <Path d={it.d} fill="none" stroke={c.bg} strokeWidth={12} />
-              <Path d={it.d} fill="none" stroke={c.text} strokeWidth={6} />
-            </G>
-          ))}
-        </Svg>
-      </View>
-
-      <View style={styles.legend}>
-        {legend.map((l) => (
-          <View key={l.k} style={styles.legItem}>
-            <Svg width={18} height={18}><Rect x={1} y={1} width={16} height={16} rx={5} fill={fill(l.k)} fillOpacity={mapFillOpacity + 0.35} /></Svg>
-            <Txt>{l.t}</Txt>
-          </View>
-        ))}
-      </View>
-      {layer === 'heat' ? <Txt tone="sub">폭염 특보와 체감온도는 서울 전체 기준이라 구마다 같아요</Txt> : null}
-
-
-      <View>
-        <Txt v="label" tone="sub" accessibilityRole="header" style={{ marginBottom: space.sm }}>주의가 필요한 구</Txt>
-        {alertItems.length === 0 ? <Txt>지금은 없어요</Txt> : null}
-        {alertItems.map((i) => <GuRow key={i.gu} i={i} on={i.gu === sel} onPress={() => setSel(i.gu)} />)}
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: allOpen }} onPress={() => setAllOpen(!allOpen)} style={[styles.listRow, { borderBottomColor: c.line }]}>
-          <Txt v="label" tone="sub" style={{ flex: 1 }}>모든 구 보기</Txt>
-          <Icon name={allOpen ? 'ChevronUp' : 'ChevronDown'} color={c.textSub} />
-        </Pressable>
-        {allOpen ? (st.data?.items ?? []).map((i) => <GuRow key={`all-${i.gu}`} i={i} on={i.gu === sel} onPress={() => setSel(i.gu)} />) : null}
+        ) : null}
       </View>
     </Screen>
   );
 }
 
-function GuRow({ i, on, onPress }: { i: GuStatus; on: boolean; onPress: () => void }) {
+function Legend({ compact }: { compact?: boolean }) {
   const { c, s: pal } = useTheme();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${i.gu}, ${i.state_label}`}
-      style={[styles.listRow, { borderBottomColor: c.line }]}>
-      <Icon name={STATE_ICON[i.state]} color={pal[i.state].fg} />
-      <Txt v={on ? 'bodyStrong' : 'bodyLg'} style={{ flex: 1 }}>{i.gu}</Txt>
-      <Txt tone="sub">{i.state_label}</Txt>
-    </Pressable>
+    <View style={[styles.legend, compact && { backgroundColor: c.card, borderRadius: radii.control, padding: space.sm, ...shadow }]}>
+      {LEGEND.map((l) => (
+        <View key={l.k} style={[styles.legItem, compact && { width: 'auto' }]}>
+          <View style={[styles.swatch, { backgroundColor: mapFill[l.k] }]}>
+            <Icon name={STATE_ICON[l.k]} color="#FFFFFF" size={12} strokeWidth={2.4} />
+          </View>
+          <Txt v="caption" color={compact ? c.text : undefined} style={{ color: compact ? c.text : pal[l.k].fg }}>{l.t}</Txt>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function GuSummary({ g, data, onClose, flat }: { g: GuStatus; data: StatusResponse; onClose: () => void; flat?: boolean }) {
+  const { c, s: pal } = useTheme();
+  const tone = pal[g.state];
+  const today = data.as_of.slice(0, 10);
+  const when = g.ozone.label_hour != null ? `${g.ozone.date && g.ozone.date < today ? '어제 ' : ''}${g.ozone.label_hour}시 측정` : null;
+  const body = (
+    <View style={{ gap: space.sm }}>
+      <View style={styles.sumHead} accessible accessibilityLabel={`${g.gu}, ${g.state_label}`}>
+        <IconCircle name={STATE_ICON[g.state]} color={tone.fg} bg={tone.soft} size={40} />
+        <View style={{ flex: 1 }}>
+          <Txt v="heading">{g.gu}</Txt>
+          <Txt v="label" color={tone.fg}>{g.state_label}</Txt>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="닫기" onPress={onClose} hitSlop={8} style={styles.close}>
+          <Icon name="X" color={c.textSub} size={20} />
+        </Pressable>
+      </View>
+      <View style={styles.facts}>
+        <Txt>{`오존 ${g.ozone.ppm != null ? `${g.ozone.ppm.toFixed(3)}ppm` : '정보 없음'}${when ? ` · ${when}` : ''}`}</Txt>
+        {g.ozone.stale ? <Badge label="지난 값" /> : null}
+      </View>
+      <Txt tone="sub">{`체감 ${data.weather.feels_like_c != null ? `${Math.round(data.weather.feels_like_c)}℃` : '정보 없음'} · 폭염특보 ${data.heat_warning.active ? '발령' : '없음'}`}</Txt>
+    </View>
+  );
+  return flat ? body : <Card>{body}</Card>;
+}
+
+function PinSheet({ it, route, hasPos, onBack, onMode, onOpen }: {
+  it: Shelter; route: RouteState; hasPos: boolean; onBack: () => void; onMode: (m: TravelMode) => void; onOpen: () => void;
+}) {
+  const { c } = useTheme();
+  const r = route.r;
+  const ok = !!r?.available && r.minutes != null;
+  const word = route.mode === 'walk' ? '도보' : '차';
+  const main = !hasPos ? '내 위치를 켜면 경로가 나와요'
+    : route.status === 'loading' ? '경로 찾는 중…'
+      : ok ? `${word} ${route.mode === 'car' ? '약 ' : ''}${r!.minutes}분 · ${distanceText(r!.distance_m)}`
+        : route.mode === 'walk' ? '보행 경로를 찾지 못했어요(점선은 실제 경로 아님)' : '차 경로를 불러오지 못했어요';
+  return (
+    <View style={{ gap: space.sm }}>
+      <View style={styles.sumHead}>
+        <Pressable accessibilityRole="button" accessibilityLabel="구 요약으로" onPress={onBack} hitSlop={8} style={styles.close}>
+          <Icon name="ChevronLeft" color={c.text} size={22} />
+        </Pressable>
+        <View style={{ flex: 1 }}>
+          <Txt v="bodyStrong" numberOfLines={1}>{shelterName(it.name)}</Txt>
+          <Txt v="caption" tone="sub" numberOfLines={1}>{`${it.indoor ?? '실내·야외 확인 중'} · ${hoursText(it.hours)}`}</Txt>
+        </View>
+        {it.open_now === false ? <Badge label="닫힘" /> : null}
+      </View>
+      <View style={styles.modes}>
+        <Toggle label="도보" on={route.mode === 'walk'} onPress={() => onMode('walk')} />
+        <Toggle label="차" on={route.mode === 'car'} onPress={() => onMode('car')} />
+      </View>
+      <Txt v={ok ? 'heading' : 'body'} tone={ok ? 'text' : 'sub'} accessibilityLiveRegion="polite">{main}</Txt>
+      {ok && route.mode === 'car' ? <Txt v="caption" tone="sub">카카오 길찾기 경로 · 시간은 서울 평균 속도(22km/h) 기준</Txt> : null}
+      <Button kind="primary" icon="Navigation" label="카카오맵에서 보기" onPress={onOpen} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  legend: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.sm },
-  legItem: { width: '50%', flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  card: { borderWidth: stroke.divider, borderRadius: radius, padding: space.lg, gap: space.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  cardBtns: { flexDirection: 'row', gap: space.sm },
-  listRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touch, borderBottomWidth: stroke.divider },
+  mapWrap: { flex: 1, borderRadius: radii.card, overflow: 'hidden', minHeight: 360, marginBottom: -space.xl },
+  legendBox: { position: 'absolute', left: space.sm, bottom: space.sm, right: space.sm },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.xs, columnGap: space.md },
+  legItem: { width: '46%', flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  swatch: { width: 18, height: 18, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
+  sheet: { position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, borderRadius: radii.card, padding: space.lg, gap: space.xs },
+  sumHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  close: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  facts: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
+  shRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44, borderBottomWidth: 1 },
+  modes: { flexDirection: 'row', gap: space.sm },
 });
