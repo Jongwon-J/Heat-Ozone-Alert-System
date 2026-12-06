@@ -11,7 +11,7 @@ HEADLINE = {
     "heat": "더위가 위험해요",
     "blind": "오존이 나빠요",
     "compound": "폭염에 오존까지 나빠요",
-    "unknown": "지금 상태를 못 불러왔어요",
+    "unknown": "지금 측정값이 없어요",
 }
 SUBLINE = {
     "safe": "오존과 더위 모두 기준 아래예요",

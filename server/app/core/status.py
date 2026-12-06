@@ -17,7 +17,7 @@ STATE_LABEL = {
     "heat": "폭염 특보",
     "blind": "오존 나쁨",
     "compound": "폭염 특보 · 오존 나쁨",
-    "unknown": "자료 없음",
+    "unknown": "측정값 없음",
 }
 
 

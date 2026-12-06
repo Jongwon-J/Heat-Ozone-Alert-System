@@ -59,6 +59,8 @@ export default function MapScreen() {
       : layer === 'ozone'
         ? [{ k: 'blind', t: '오존 나쁨 이상' }, { k: 'safe', t: '오존 보통 이하' }]
         : [{ k: 'heat', t: '폭염 특보' }, { k: 'safe', t: '특보 없음' }];
+  // 측정소 값이 빠진 구가 있을 때만 '측정값 없음'을 범례에 더한다
+  if (st.data && layer !== 'heat' && st.data.items.some((i) => keyOf(i) === 'unknown')) legend.push({ k: 'unknown', t: '측정값 없음' });
 
   return (
     <Screen>

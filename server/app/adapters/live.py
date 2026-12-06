@@ -8,11 +8,12 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import re
+import threading
 from typing import Optional
 
 import httpx
 
-from .base import KST, HeatWarning, HourlyForecast, OzoneForecast, OzoneSeries, Weather
+from .base import GU_LIST, KST, HeatWarning, HourlyForecast, OzoneForecast, OzoneSeries, Weather
 
 log = logging.getLogger("app.live")
 
@@ -50,27 +51,88 @@ def _f(v) -> Optional[float]:
         return None
 
 
+def _parse_time(v) -> Optional[tuple[dt.date, int]]:
+    """'2026-12-06 22:00' → (날짜, 라벨 22). 자정은 '2026-12-06 24:00'(그날 라벨 24)으로 온다."""
+    m = re.match(r"(\d{4}-\d{2}-\d{2}) (\d{2}):00", str(v or ""))
+    return (dt.date.fromisoformat(m.group(1)), int(m.group(2))) if m else None
+
+
+def _o3(it: dict) -> Optional[float]:
+    return None if it.get("o3Flag") else _f(it.get("o3Value"))
+
+
 class LiveAirRealtime:
+    """서울 25개 구 오존을 '시도별 실시간'(sidoName=서울) 한 번으로 받는다.
+
+    - 응답에는 도로변 측정소(한강대로·공항대로 등)도 섞여 있다 → 구 이름과 같은 도시대기 측정소 25곳만 쓴다.
+    - 시도별 조회는 측정소마다 최신 1시간값만 준다 → 오늘 값을 서버 메모리에 시간별로 쌓는다(발령·해제 판정에 필요).
+    - 응답에 빠진 구는 그 구만 측정소별 조회(DAILY)로 보충한다. 서버를 낮에 켜서 앞 시간이 비어 있을 때도
+      그 구만 하루 한 번 측정소별 조회로 채운다. 그래도 값이 없으면 '측정값 없음'.
+    """
+
+    STATIONS = {gu: gu for gu in GU_LIST}     # 구 → 도시대기 측정소 이름(2026-12-06 응답: 25곳 모두 구 이름과 같음)
+
     def __init__(self, key: str):
         self.key = key
+        self._lock = threading.Lock()
+        self._day: Optional[dt.date] = None
+        self._labels: dict[str, dict[int, Optional[float]]] = {}
+        self._backfilled: set[str] = set()
+        self.last_calls: dict[str, int] = {}   # 마지막 갱신에서 부른 횟수(확인·테스트용)
 
-    def ozone_today(self, gu: str, now: dt.datetime) -> OzoneSeries:
+    def _station_daily(self, gu: str) -> Optional[list[dict]]:
         js = _get(f"{AIR}/getMsrstnAcctoRltmMesureDnsty", {
             "serviceKey": self.key, "returnType": "json", "numOfRows": 30, "pageNo": 1,
-            "stationName": gu, "dataTerm": "DAILY", "ver": "1.3"})
-        labels: dict[int, Optional[float]] = {}
-        for it in _items(js):
-            m = re.match(r"(\d{4}-\d{2}-\d{2}) (\d{2}):00", str(it.get("dataTime", "")))
-            if not m:
-                continue
-            day, hh = dt.date.fromisoformat(m.group(1)), int(m.group(2))
-            if hh == 24:
-                day, hh = day, 24
-            if day != now.date():
-                continue
-            flag = it.get("o3Flag")
-            labels[hh] = None if flag else _f(it.get("o3Value"))
-        return OzoneSeries(gu, f"{gu} 도시대기측정소", now.date(), labels, provisional=True)
+            "stationName": self.STATIONS[gu], "dataTerm": "DAILY", "ver": "1.3"})
+        return None if js is None else _items(js)
+
+    def _merge(self, gu: str, it: dict, today: dt.date, keep: bool = False) -> bool:
+        """keep=True(앞 시간 채우기)면 이미 받은 시간은 덮어쓰지 않는다."""
+        t = _parse_time(it.get("dataTime"))
+        if not t or t[0] != today:
+            return False
+        got = self._labels.setdefault(gu, {})
+        if not (keep and t[1] in got):
+            got[t[1]] = _o3(it)
+        return True
+
+    def _has_gap(self, gu: str) -> bool:
+        got = self._labels.get(gu, {})
+        return bool(got) and any(h not in got for h in range(1, max(got) + 1))
+
+    def ozone_all(self, now: dt.datetime) -> dict[str, OzoneSeries]:
+        today = now.date()
+        with self._lock:
+            if self._day != today:                     # 날이 바뀌면 새로 쌓는다
+                self._day, self._labels, self._backfilled = today, {}, set()
+            calls = {"sido": 1, "station": 0}
+            js = _get(f"{AIR}/getCtprvnRltmMesureDnsty", {
+                "serviceKey": self.key, "returnType": "json", "numOfRows": 100, "pageNo": 1,
+                "sidoName": "서울", "ver": "1.3"})
+            by_station = {v: k for k, v in self.STATIONS.items()}
+            seen: set[str] = set()
+            for it in _items(js):
+                gu = by_station.get(str(it.get("stationName", "")))
+                if gu is None or it.get("mangName") not in (None, "도시대기"):
+                    continue                               # 도로변·교외 측정소 제외
+                seen.add(gu)                               # 자정 직후엔 전날 24시 값이 온다: 응답에 있으면 '빠진 구'가 아님
+                self._merge(gu, it, today)
+            for gu in GU_LIST:
+                missing = gu not in seen
+                gap = gu not in self._backfilled and (missing or self._has_gap(gu))
+                if missing or gap:
+                    items = self._station_daily(gu)
+                    calls["station"] += 1
+                    if items is not None:
+                        self._backfilled.add(gu)
+                        for it in items:
+                            self._merge(gu, it, today, keep=True)
+            self.last_calls = calls
+            return {gu: OzoneSeries(gu, f"{self.STATIONS[gu]} 도시대기측정소", today,
+                                    dict(self._labels.get(gu, {})), provisional=True) for gu in GU_LIST}
+
+    def ozone_today(self, gu: str, now: dt.datetime) -> OzoneSeries:
+        return self.ozone_all(now)[gu]
 
 
 class LiveAirForecast:

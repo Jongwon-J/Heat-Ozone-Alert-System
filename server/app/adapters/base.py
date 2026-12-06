@@ -62,6 +62,7 @@ class Clock(Protocol):
 
 class AirRealtime(Protocol):
     def ozone_today(self, gu: str, now: dt.datetime) -> OzoneSeries: ...
+    def ozone_all(self, now: dt.datetime) -> dict[str, OzoneSeries]: ...   # 25개 구 한 번에
 
 
 class AirForecast(Protocol):

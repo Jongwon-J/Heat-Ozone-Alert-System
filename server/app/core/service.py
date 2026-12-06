@@ -41,6 +41,7 @@ class Service:
         self._cache: dict[str, tuple[float, object]] = {}
         self._last_warning = None            # 실서비스: 특보 조회 실패 시 마지막 값(최대 3시간)
         self._lock = threading.Lock()
+        self._fetch_locks: dict[str, threading.Lock] = {}   # 같은 키를 동시에 두 번 부르지 않게
 
     # ---------- 데모 날짜 ----------
     def use_demo_date(self, date: str) -> None:
@@ -68,10 +69,20 @@ class Service:
             hit = self._cache.get(key)
             if hit and time.time() - hit[0] < ttl:
                 return hit[1]
-        v = fn()
-        with self._lock:
-            self._cache[key] = (time.time(), v)
-        return v
+            flock = self._fetch_locks.setdefault(key, threading.Lock())
+        with flock:
+            with self._lock:                    # 기다리는 동안 다른 요청이 채웠으면 그 값을 쓴다
+                hit = self._cache.get(key)
+                if hit and time.time() - hit[0] < ttl:
+                    return hit[1]
+            v = fn()
+            with self._lock:
+                self._cache[key] = (time.time(), v)
+            return v
+
+    def _series(self, gu: str, now: dt.datetime):
+        """25개 구 오존을 한 번에 받아 5분 저장. 지도·홈(내 구)·알림 판정이 모두 같은 저장값을 쓴다."""
+        return self._cached("oz:all", 300, lambda: self.air.ozone_all(now))[gu]
 
     def _warning(self, now: dt.datetime):
         w = self._cached("wrn", 600, lambda: self.wrn.heat_warning(now))
@@ -97,7 +108,7 @@ class Service:
 
     # ---------- 상태 ----------
     def _gu_state(self, gu: str, now: dt.datetime, warning) -> dict:
-        series = self._cached(f"oz:{gu}", 300, lambda: self.air.ozone_today(gu, now))
+        series = self._series(gu, now)
         label, o3 = series.latest()
         state = classify(o3, warning.active, self.rules["ozone_ppm"])
         evs = alerts.scan(gu, series.date, series.labels, warning.active, self.rules, self.session)
@@ -172,7 +183,7 @@ class Service:
                 out.append({"id": f"{self.session}:fc:{r['for_date']}", "kind": "forecast", "gu": gu,
                             "title": t, "body": b, "at": now.isoformat(), "forecast": r})
         warning = self._warning(now)
-        series = self._cached(f"oz:{gu}", 300, lambda: self.air.ozone_today(gu, now))
+        series = self._series(gu, now)
         now_label = now.hour if now.date() == series.date else None
         for e in alerts.scan(gu, series.date, series.labels, warning.active, self.rules, self.session, now_label):
             t, b = messages.alert_text(e.kind, gu, e.state, nearest if e.kind == "issue" else None)

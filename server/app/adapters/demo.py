@@ -9,7 +9,7 @@ import uuid
 from pathlib import Path
 from typing import Optional
 
-from .base import KST, HeatWarning, HourlyForecast, OzoneForecast, OzoneSeries, Weather
+from .base import GU_LIST, KST, HeatWarning, HourlyForecast, OzoneForecast, OzoneSeries, Weather
 
 
 class DemoClock:
@@ -95,6 +95,9 @@ class DemoAirRealtime:
         upto = DemoBundle.available_label(now)
         labels = {int(h): v for h, v in d["o3"].items() if int(h) <= upto}
         return OzoneSeries(gu, d["station"], self.bundle.date, labels, provisional=False)
+
+    def ozone_all(self, now: dt.datetime) -> dict[str, OzoneSeries]:
+        return {gu: self.ozone_today(gu, now) for gu in GU_LIST}
 
 
 class DemoAirForecast:
