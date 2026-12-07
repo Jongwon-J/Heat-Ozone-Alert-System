@@ -23,7 +23,9 @@ export const api = {
     request<{ session: string; now: string; items: AppEvent[] }>('/v1/events', post({ gu, forecast_gu: forecastGu, device_id: deviceId, mode, ...(pos ?? {}) })),
   register: (b: { device_id: string; push_token: string | null; gu: string; forecast_gu: string | null; alerts: boolean; forecast: boolean; share_location: boolean; mode: TravelMode; lat?: number; lon?: number }) =>
     request<{ ok: boolean }>('/v1/devices', post(b)),
-  demoStart: (secondsPerHour?: number, date?: string | null) => request<Meta>('/v1/demo/start', post({ seconds_per_hour: secondsPerHour ?? null, date: date ?? null })),
+  /** time('HH:MM')을 주면 전날 저녁을 건너뛰고 당일 그 시각부터(발표 데모) */
+  demoStart: (secondsPerHour?: number, date?: string | null, time?: string | null) =>
+    request<Meta>('/v1/demo/start', post({ seconds_per_hour: secondsPerHour ?? null, date: date ?? null, time: time ?? null })),
   demoStop: () => request<Meta>('/v1/demo/stop', post({})),
   demoPause: () => request<Meta>('/v1/demo/pause', post({})),
   demoResume: () => request<Meta>('/v1/demo/resume', post({})),

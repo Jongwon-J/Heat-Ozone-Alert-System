@@ -30,12 +30,13 @@ type Tm = ReturnType<typeof useCachedFetch<Tomorrow>>;
 
 export default function Home() {
   const { s } = useSettings();
-  const { tick, meta } = useLive();
+  const { tick, meta, dataKey } = useLive();
   const { focus, sid, sname, slat, slon } = useLocalSearchParams<{ focus?: string; sid?: string; sname?: string; slat?: string; slon?: string }>();
   const [highlight, setHighlight] = useState<Highlight>(null);
   const demoRunning = !!meta?.demo?.running && meta.demo.phase !== 'ended';
-  const st = useCachedFetch<StatusResponse>(s.gu ? `status:${s.gu}` : null, () => api.status(s.gu!), demoRunning ? tick : Math.floor(tick / 5));
-  const tm = useCachedFetch<Tomorrow>('tomorrow', () => api.tomorrow(), demoRunning ? tick : Math.floor(tick / 30));
+  // 저장값 이름에 데모 날짜/실서비스를 넣는다: 실제 현재 시각 값(예: '예보 기간 아님')이 데모 화면에 섞이지 않게
+  const st = useCachedFetch<StatusResponse>(s.gu && dataKey ? `status:${s.gu}:${dataKey}` : null, () => api.status(s.gu!), demoRunning ? tick : Math.floor(tick / 5));
+  const tm = useCachedFetch<Tomorrow>(dataKey ? `tomorrow:${dataKey}` : null, () => api.tomorrow(), demoRunning ? tick : Math.floor(tick / 30));
   const [picker, setPicker] = useState(false);
   const [focusT, setFocusT] = useState(false);
   const place = usePlace();
@@ -136,7 +137,7 @@ function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening,
     <Card style={[{ gap: space.sm }, (focusTomorrow || prevEvening) && { borderWidth: stroke.focus, borderColor: c.accent }]}>
       <View style={styles.fcHead}>
         <Txt v="label" tone="sub" accessibilityRole="header">{prevEvening ? '어제 저녁 7시 · 내일 예보' : fc?.label ?? '내일 예보'}</Txt>
-        {prevEvening && example ? <Badge label="예시" color={c.textSub} bg={c.surface} /> : null}
+        {(prevEvening && example) || (!prevEvening && fc?.example) ? <Badge label="예시" color={c.textSub} bg={c.surface} /> : null}
       </View>
       {fc ? (
         <View style={styles.fcRow}>
@@ -204,6 +205,15 @@ function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening,
         </Card>
       ) : null}
 
+      {!prevEvening && item && data && data.ozone_advisory?.active ? (
+        <View accessible accessibilityRole="text" accessibilityLabel={`공식 오존주의보 발령 중, ${data.ozone_advisory.area}, ${data.ozone_advisory.source}`}
+          style={[styles.advisory, { backgroundColor: pal.blind.soft, borderColor: pal.blind.fg }]}>
+          <Icon name="Wind" color={pal.blind.fg} size={18} />
+          <Txt v="label" color={pal.blind.fg} style={{ flexShrink: 1 }}>{`오존주의보 발령 중 · ${data.ozone_advisory.source}`}</Txt>
+          <Txt v="caption" tone="sub">{`${data.ozone_advisory.area} ${data.ozone_advisory.from}시 발령`}</Txt>
+        </View>
+      ) : null}
+
       {!prevEvening && item && data ? <NearbyMap pos={pos} items={near.items} status={near.status} highlight={highlight} onAsk={() => place.refresh({ ask: true })} /> : null}
 
       {!prevEvening && !focusTomorrow ? forecastCard : null}
@@ -257,5 +267,7 @@ const styles = StyleSheet.create({
   fcRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   fcHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   detailBtn: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: touch, alignSelf: 'flex-start' },
+  advisory: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2, alignSelf: 'flex-start', marginTop: -space.sm,
+    borderWidth: 1, borderRadius: 999, paddingHorizontal: space.md, paddingVertical: space.xs + 1, flexWrap: 'wrap' },
   permLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });

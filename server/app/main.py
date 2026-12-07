@@ -241,6 +241,7 @@ def _demo_guard(key: Optional[str]) -> None:
 class DemoReq(BaseModel):
     seconds_per_hour: Optional[float] = Field(None, ge=5, le=120)
     date: Optional[str] = None
+    time: Optional[str] = Field(None, pattern=r"^(09|1[0-9]):[0-5][0-9]$")   # 당일 이 시각부터(전날 저녁 건너뜀)
 
 
 @app.post("/v1/demo/start")
@@ -253,7 +254,7 @@ def demo_start(req: DemoReq = DemoReq(), x_demo_key: Optional[str] = Header(None
             raise HTTPException(400, f"데모 날짜가 아니에요: {req.date}")
     from .adapters.demo import DemoBundle
     DemoBundle.delay_hours = 0
-    svc.clock.start_play(req.seconds_per_hour)
+    svc.clock.start_play(req.seconds_per_hour, req.time)
     return svc.meta()
 
 

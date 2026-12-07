@@ -2,6 +2,7 @@ import { Redirect, Tabs } from 'expo-router';
 import React from 'react';
 import { Text } from 'react-native';
 import { Icon, IconName } from '../../components/Icon';
+import { useLive } from '../../state/live';
 import { useSettings } from '../../state/settings';
 import { familyFor, space, type as T, useTheme } from '../../theme';
 
@@ -15,9 +16,12 @@ const TAB: { name: string; title: string; icon: IconName }[] = [
 /** 하단 탭 4개: 흰 바탕, 얇은 선 아이콘, 선택한 탭만 파랑(글자도 굵게). */
 export default function TabsLayout() {
   const { ready, s } = useSettings();
+  const { meta, metaChecked } = useLive();
   const { c, fonts } = useTheme();
   if (!ready) return null;
-  if (!s.onboarded) return <Redirect href="/onboarding" />;
+  // 발표 데모(서버가 데모 모드)면 첫 실행 안내 없이 바로 홈. 서버에 묻는 동안(첫 실행)은 잠깐 기다린다
+  if (!s.onboarded && !metaChecked && !meta) return null;
+  if (!s.onboarded && meta?.mode !== 'demo') return <Redirect href="/onboarding" />;
   return (
     <Tabs
       screenOptions={{

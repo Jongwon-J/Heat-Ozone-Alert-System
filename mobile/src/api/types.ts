@@ -19,6 +19,8 @@ export type StatusResponse = {
   mode: 'demo' | 'live';
   demo_label: string | null;
   heat_warning: { active: boolean; method: string; known: boolean; level?: string | null };   // level: 주의보·경보(재현값은 '특보')
+  /** 공식 오존주의보(서울 전체 하나). 데모 B는 에어코리아로 확인한 실제 발령 시각(14~16시). 실서비스는 아직 없음(null) */
+  ozone_advisory?: { active: boolean; area: string; source: string; from: number; to: number; issue_ppm?: number | null; method?: string } | null;
   weather: { feels_like_c: number | null; temp_c: number | null; humidity: number | null; label_hour: number | null; station: string };
   provisional: boolean;
   notice: string;
@@ -35,6 +37,7 @@ export type Tomorrow = {
   for_date: string;
   approximate: boolean;
   label: string;
+  example?: boolean;               // 데모: 실제 예보 기록이 아닌 '예시'(전날 19시 예시와 같은 자료)
 };
 
 export type TravelMode = 'walk' | 'car';
@@ -109,6 +112,8 @@ export type Meta = {
   demo: {
     date: string; running: boolean; paused?: boolean; phase: 'idle' | 'prev_evening' | 'playing' | 'ended'; session: string;
     seconds_per_hour: number; label: string; scenario?: DemoScenario | null; dates: DemoScenario[];
+    /** 발표 데모: 서버가 데모 모드면 앱이 켜지자마자 이 날짜·시각부터 재생('처음부터'도 이 시각) */
+    presentation?: { date: string; start_time: string } | null;
   } | null;
   travel: Record<TravelMode, TravelCfg>;
   notes: string[];
@@ -117,7 +122,7 @@ export type Meta = {
 /** 데모 시나리오(A 사각지대 · B 복합 위험). place: GPS 대신 쓰는 예시 위치 */
 export type DemoScenario = {
   date: string; title: string; key?: string; gu?: string; hidden?: boolean; prev_evening_example?: boolean;
-  place?: { name: string; lat: number; lon: number };
+  place?: { name: string; lat: number; lon: number; note?: string };
 };
 
 export type ScheduledEvent = AppEvent & { fire_in: number };

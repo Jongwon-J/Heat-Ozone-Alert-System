@@ -44,7 +44,7 @@ type RouteState = { status: 'idle' | 'loading' | 'done'; r?: RouteResponse | nul
 
 export default function MapScreen() {
   const { s } = useSettings();
-  const { tick, meta } = useLive();
+  const { tick, meta, dataKey } = useLive();
   const { c, s: pal } = useTheme();
   const place = usePlace();
   const [layer, setLayer] = useState<Layer>('overlap');
@@ -56,7 +56,8 @@ export default function MapScreen() {
   const [sheetH, setSheetH] = useState(0);
   const [origin, setOrigin] = useState<ByGuResponse['origin']>(null);
   const demoRunning = !!meta?.demo?.running;
-  const st = useCachedFetch<StatusResponse>('status:all', () => api.status(), demoRunning ? tick : Math.floor(tick / 5));
+  // 데모 중엔 데모 시각 값만(저장값 이름에 데모 날짜를 넣어 실제 현재 시각 값이 섞이지 않게)
+  const st = useCachedFetch<StatusResponse>(dataKey ? `status:all:${dataKey}` : null, () => api.status(), demoRunning ? tick : Math.floor(tick / 5));
   const byGu = useMemo(() => Object.fromEntries((st.data?.items ?? []).map((i) => [i.gu, i])) as Record<string, GuStatus>, [st.data]);
   const warn = !!st.data?.heat_warning.active;
   const warnKnown = st.data?.heat_warning.known !== false;

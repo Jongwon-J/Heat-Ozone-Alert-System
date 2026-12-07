@@ -460,3 +460,29 @@ def test_demo_b_schedule_and_flow(client):
 def test_notify_preview(client, kind, title):
     r = client.post("/v1/notify/preview", json={"kind": kind}).json()
     assert r["title"] == title and r["example"] is True and r["source"]
+
+
+@needs_b
+def test_presentation_start_1240_and_ozone_advisory(client):
+    """발표 데모: 12:40부터 재생(전날 저녁 건너뜀) → 약 7초 뒤 13시 복합 발령. 14~16시 공식 오존주의보 배지 자료."""
+    client.post("/v1/demo/stop")
+    meta = client.post("/v1/demo/start", json={"date": "2025-07-28", "time": "12:40"}).json()
+    assert meta["demo"]["presentation"] == {"date": "2025-07-28", "start_time": "12:40"}
+    assert meta["now"].startswith("2025-07-28T12:4") and meta["demo"]["phase"] == "playing"
+    assert "이동노동자" in meta["demo"]["scenario"]["place"]["note"]
+    body = {"gu": "강남구", "lat": 37.4995, "lon": 127.0312}
+    items = client.post("/v1/demo/schedule", json=body).json()["items"]
+    assert [(x["label"], x["kind"]) for x in items] == [(13, "issue"), (17, "release")]
+    assert 5.0 < items[0]["fire_in"] < 7.5                     # 1시간 = 20초 → 20분 ≈ 6.7초
+    assert client.get("/v1/status?gu=강남구").json()["ozone_advisory"] is None      # 12시대: 아직 없음
+    tm = client.get("/v1/forecast/tomorrow").json()
+    assert tm["example"] is True and tm["label"].startswith("오늘 예보")          # 데모 중 '예보 기간 아님' 대신 예시
+    for t, on in (("13:59", False), ("14:00", True), ("15:30", True), ("16:00", False)):
+        client.post("/v1/demo/seek", json={"date": "2025-07-28", "time": t})
+        adv = client.get("/v1/status?gu=강남구").json()["ozone_advisory"]
+        assert (adv is not None) == on, t
+        if on:
+            assert adv["area"] == "서울권역" and adv["source"] == "에어코리아"
+    client.post("/v1/demo/start", json={"date": "2024-06-14"})
+    assert client.get("/v1/status").json()["ozone_advisory"] is None             # A 날짜엔 주의보 없음
+    client.post("/v1/demo/stop")

@@ -112,10 +112,22 @@ class Service:
             demo = {"date": d, "running": self.clock.running, "paused": self.clock.paused, "phase": self.clock.phase(),
                     "session": self.clock.session, "seconds_per_hour": self.clock.sph,
                     "label": f"과거 자료 재생 · {d}", "scenario": self.scenarios.get(d),
-                    "dates": [{"title": self.demo_titles.get(x, "")} | self.scenarios.get(x, {}) | {"date": x} for x in self.demo_dates]}
+                    "dates": [{"title": self.demo_titles.get(x, "")} | self.scenarios.get(x, {}) | {"date": x} for x in self.demo_dates],
+                    "presentation": self.s.demo.get("presentation")}
         return {"mode": "demo" if self.s.is_demo else "live", "now": self.now().isoformat(), "demo": demo,
                 "travel": self.s.travel, "rules": {k: self.rules[k] for k in ("ozone_ppm", "work_hours", "max_alerts_per_day")},
                 "notes": [messages.DEMO_NOTE if self.s.is_demo else messages.PROVISIONAL_NOTE]}
+
+    def _ozone_advisory(self, now: dt.datetime) -> Optional[dict]:
+        """공식 오존주의보(서울 전체 하나). 데모: 시나리오에 적은 실제 발령 시각(에어코리아 오존황사 발생정보로 확인) 안이면 발령 중.
+        실서비스: 아직 연동하지 않음(None)."""
+        if not self.s.is_demo:
+            return None
+        a = self.scenarios.get(str(self.bundle.date), {}).get("ozone_advisory")
+        if not a or now.date() != self.bundle.date or not (a["from"] <= now.hour < a["to"]):
+            return None
+        return {"active": True, "area": a["area"], "source": a["source"], "from": a["from"], "to": a["to"],
+                "issue_ppm": a.get("issue_ppm"), "method": a.get("method", "")}
 
     # ---------- 시각별 특보·체감온도(발령 판정·문구용) ----------
     def _warn_timeline(self, date: dt.date, now: dt.datetime):
@@ -178,6 +190,7 @@ class Service:
             "as_of": now.isoformat(), "mode": "demo" if self.s.is_demo else "live",
             "demo_label": f"과거 자료 재생 · {self.bundle.date}" if self.s.is_demo else None,
             "heat_warning": {"active": warning.active, "method": warning.method, "known": warning.known, "level": warning.level},
+            "ozone_advisory": self._ozone_advisory(now),
             "weather": {"feels_like_c": at, "temp_c": weather.ta, "humidity": weather.rh, "label_hour": weather.label,
                         "station": "서울(108) 기준" if self.s.is_demo else "서울 격자(60,127) 초단기실황"},
             "provisional": not self.s.is_demo,
@@ -193,7 +206,7 @@ class Service:
             prev = now - dt.timedelta(days=1)
             r = forecast.judge(self.air_fc.ozone_tomorrow(prev), self.kma.tomorrow_hourly(prev), self.rules).dict()
             r["message"] = r["message"].replace("내일 ", "오늘 ")
-            r.update(for_date=now.date().isoformat(), label="오늘 예보 · 어제 저녁 7시 발표", approximate=True,
+            r.update(for_date=now.date().isoformat(), label="오늘 예보 · 어제 저녁 7시 발표", approximate=True, example=True,
                      issued={}, notes=list(dict.fromkeys(r["notes"])),
                      source="재현용 근사(당일 확정 관측). 실서비스는 에어코리아·기상청 예보")
             return r

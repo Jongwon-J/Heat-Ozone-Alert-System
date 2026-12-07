@@ -47,13 +47,16 @@ class DemoClock:
         else:
             self._t0 = self._mono() - e
 
-    def start_play(self, seconds_per_hour: Optional[float] = None) -> None:
+    def start_play(self, seconds_per_hour: Optional[float] = None, at: Optional[str] = None) -> None:
+        """재생 시작. at('HH:MM')을 주면 전날 저녁을 건너뛰고 당일 그 시각부터(발표 데모)."""
         with self._lock:
             if seconds_per_hour:
                 self.sph = float(seconds_per_hour)
             self._t0 = self._mono()
             self._paused = None
             self.session = uuid.uuid4().hex[:8]
+            if at:
+                self._set_elapsed(self.hold + self._hours_to(at) * self.sph)
 
     def _hours_to(self, hhmm: str) -> float:
         target = dt.datetime.combine(self.date, dt.time.fromisoformat(hhmm), KST)

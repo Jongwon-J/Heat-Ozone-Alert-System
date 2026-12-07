@@ -16,7 +16,7 @@ import { api } from '../api/endpoints';
 import type { AppEvent, Meta, PreviewKind } from '../api/types';
 import { takeNew } from '../logic/events';
 import { demoPosition, lastPosition, setDemoPosition } from './location';
-import { cancelScheduled, notificationPermission, pushToken, scheduleLocal, setupNotifications, showLocal, supported } from './notifications';
+import { askNotification, cancelScheduled, notificationPermission, pushToken, scheduleLocal, setupNotifications, showLocal, supported } from './notifications';
 import { usePlace } from './place';
 import { useSettings } from './settings';
 
@@ -25,6 +25,9 @@ type Perm = 'granted' | 'denied' | 'undetermined';
 export type Conn = 'ok' | 'offline' | 'server';
 type LiveCtx = {
   meta: Meta | null;
+  metaChecked: boolean;      // 서버에 메타를 한 번이라도 물어봤는지(저장값 포함). 데모/실서비스를 모르는 동안 화면이 기다리게
+  /** 화면 저장값(캐시) 이름 앞에 붙이는 말: 데모 날짜별·실서비스를 나눠 실제 현재 시각 값이 데모 화면에 섞이지 않게. 모르면 null */
+  dataKey: string | null;
   online: boolean;
   conn: Conn;
   tick: number;              // 상태 화면 새로고침 신호(데모 가상 시각이 흐를 때 증가)
@@ -45,7 +48,7 @@ type LiveCtx = {
 };
 
 const Ctx = createContext<LiveCtx>({
-  meta: null, online: true, conn: 'ok', tick: 0, banner: null, dismissBanner: () => {},
+  meta: null, metaChecked: false, dataKey: null, online: true, conn: 'ok', tick: 0, banner: null, dismissBanner: () => {},
   startDemo: async () => {}, stopDemo: async () => {}, refreshMeta: async () => {}, reRegister: () => {},
   notifPerm: 'undetermined', refreshNotifPerm: async () => {}, remotePush: false,
   pauseDemo: async () => {}, resumeDemo: async () => {}, stepDemo: async () => {}, restartDemo: async () => {}, previewNotify: async () => {},
@@ -76,6 +79,8 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   const scheduled = useRef<{ ids: string[]; events: Set<string> }>({ ids: [], events: new Set() });
   const [schedTick, setSchedTick] = useState(0);
   const [meta, setMeta] = useState<Meta | null>(null);
+  const [metaChecked, setMetaChecked] = useState(false);
+  const autoStarted = useRef(false);
   const [conn, setConn] = useState<Conn>('ok');
   const online = conn === 'ok';
   const [tick, setTick] = useState(0);
@@ -98,7 +103,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     setupNotifications();
     refreshNotifPerm();
     AsyncStorage.getItem(SEEN_KEY).then((raw) => (seen.current = raw ? JSON.parse(raw) : []));
-    AsyncStorage.getItem(META_KEY).then((raw) => raw && setMeta((m) => m ?? JSON.parse(raw)));
+    AsyncStorage.getItem(META_KEY).then((raw) => raw && setMeta((m) => m ?? JSON.parse(raw))).catch(() => {});
     const sub = AppState.addEventListener('change', (st) => {
       active.current = st === 'active';
       if (st === 'active') refreshNotifPerm();
@@ -129,8 +134,31 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       setConn(e instanceof ApiError && e.kind === 'offline' ? 'offline' : 'server');
       return null;
+    } finally {
+      setMetaChecked(true);
     }
   }, []);
+
+  // 발표 데모: 서버가 데모 모드면 앱이 켜지자마자(이 실행에서 한 번) 데모 B를 12:40부터 재생. 별도 조작 없음
+  useEffect(() => {
+    if (!ready || autoStarted.current || meta?.mode !== 'demo' || !meta.demo?.presentation) return;
+    autoStarted.current = true;
+    const p = meta.demo.presentation;
+    (async () => {
+      try {
+        setMeta(await api.demoStart(s.demoSecondsPerHour, p.date, p.start_time));
+        setBanner(null);
+        setSchedTick((t) => t + 1);
+        setTick((t) => t + 1);
+      } catch {
+        autoStarted.current = false;      // 연결이 돌아오면 다시
+      }
+      if (supported && (await notificationPermission().catch(() => 'undetermined')) === 'undetermined') {
+        await askNotification();
+        refreshNotifPerm();
+      }
+    })();
+  }, [ready, meta?.mode, meta?.demo?.presentation?.date]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 기기 등록(구·알림 설정·이동 수단·위치 공유). 같은 내용으로 성공했으면 다시 보내지 않고, 실패하면 연결이 돌아올 때 재시도.
   useEffect(() => {
@@ -284,12 +312,20 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     }
   }, [refreshMeta]);
 
+  const pres = meta?.demo?.presentation ?? null;
+  const restartDemo = useCallback(() => demoAction(() => {
+    const date = meta?.demo?.date ?? s.demoDate;
+    // 발표 데모 날짜면 처음부터 = 12:40, 다른 시나리오는 전날 저녁부터
+    return api.demoStart(s.demoSecondsPerHour, date, pres && pres.date === date ? pres.start_time : null);
+  }), [demoAction, meta?.demo?.date, s.demoDate, s.demoSecondsPerHour, pres]);
+  const dataKey = !metaChecked && !meta ? null : meta?.mode === 'demo' ? `demo:${meta.demo?.date ?? ''}` : 'live';
+
   const value = useMemo(
-    () => ({ meta, online, conn, tick, banner, dismissBanner: () => setBanner(null), startDemo, stopDemo, refreshMeta,
+    () => ({ meta, metaChecked, dataKey, online, conn, tick, banner, dismissBanner: () => setBanner(null), startDemo, stopDemo, refreshMeta,
       reRegister: () => setRegTick((t) => t + 1), notifPerm, refreshNotifPerm, remotePush,
       pauseDemo: () => demoAction(api.demoPause), resumeDemo: () => demoAction(api.demoResume), stepDemo: () => demoAction(api.demoStep),
-      restartDemo: () => demoAction(() => api.demoStart(s.demoSecondsPerHour, meta?.demo?.date ?? s.demoDate)), previewNotify }),
-    [meta, online, conn, tick, banner, startDemo, stopDemo, refreshMeta, notifPerm, refreshNotifPerm, remotePush, demoAction, previewNotify, s.demoSecondsPerHour, s.demoDate],
+      restartDemo, previewNotify }),
+    [meta, metaChecked, dataKey, restartDemo, online, conn, tick, banner, startDemo, stopDemo, refreshMeta, notifPerm, refreshNotifPerm, remotePush, demoAction, previewNotify, s.demoSecondsPerHour, s.demoDate],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
