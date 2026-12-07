@@ -54,7 +54,6 @@ GitHub Desktop에서 **Create Pull Request** 화면에 아래 제목과 본문�
 - 실제 폰(iOS·Android)에서 앱을 백그라운드에 둔 채 데모 알림이 뜨는지 확인(결정대기 34)
 - 원격 푸시용 Expo 프로젝트 ID(`eas init`, 결정대기 23)
 - 팀이 정할 기본값들: `docs/app/결정대기.md` 맨 위 '남은 결정' 표
-- 캡처 r6의 10·11·12·21은 '폭염특보' 글자로 찍혀 있다(지금은 '폭염경보'). 필요하면 다시 찍는다.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 https://claude.ai/code/session_01KNGFjg6jC1P2TsWWrNvB2e
