@@ -14,7 +14,7 @@ import { Icon } from './Icon';
 import { KakaoMap } from './KakaoMap';
 import { Txt } from './Txt';
 
-const SPAN = 0.0025;   // 내 위치 둘레 약 250m는 늘 보이게(가까운 곳이 몰려 있어도 너무 확대되지 않게)
+const SPAN = 0.0045;   // 내 위치 반경 약 500m(위도 0.0045° ≈ 500m)가 늘 보이게. 이름표는 가까운 3곳만(결정대기 31 확정)
 
 export function NearbyMap({ pos, items, onAsk, status }: {
   pos: { lat: number; lon: number } | null;

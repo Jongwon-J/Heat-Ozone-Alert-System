@@ -19,7 +19,9 @@ export type MapData = {
   polys?: MapPoly[];
   pins?: MapPin[];
   me?: LatLon | null;
-  route?: { coords: LatLon[]; dashed?: boolean; note?: string } | null;
+  // lead: 실제 내 위치 점 → 경로 시작점(내 100m 칸 가운데) 짧은 점선. 서버에는 칸 번호만 보내므로 경로는 칸 가운데에서 시작한다
+  route?: { coords: LatLon[]; dashed?: boolean; note?: string; lead?: LatLon[] } | null;
+  cluster?: boolean;                     // 쉼터 핀을 묶음(확대하면 펼쳐짐)
   interactive?: boolean;
   pad?: [number, number, number, number];   // 위·오른쪽·아래·왼쪽 여백(px): 아래 시트가 가리는 만큼
   accent: string;
@@ -65,7 +67,7 @@ function send(o){var s=JSON.stringify(o);if(RN)RN.postMessage(s);else if(parent!
 window.onerror=function(m){send({type:'log',msg:String(m)});};
 var _e=console.error;console.error=function(){send({type:'log',msg:Array.prototype.slice.call(arguments).join(' ')});_e.apply(console,arguments);};
 var ICONS=${JSON.stringify(ICON_PATHS)};
-var map=null,K=null,objs=[],lastView=null,lastFit=null,pending=null,ok=false;
+var map=null,K=null,objs=[],lastView=null,lastFit=null,pending=null,ok=false,clusterer=null;
 /* 화면 크기가 정해진 뒤 맞춘다(처음엔 iframe·WebView 크기가 0일 수 있음) */
 function fitView(d){if(!map||!d)return;map.relayout();
  var P=d.pad||[36,24,12,24];
@@ -82,10 +84,15 @@ function fitView(d){if(!map||!d)return;map.relayout();
  else if(d.center){map.setLevel(d.level||5);map.setCenter(LL(d.center));}}
 window.addEventListener('resize',function(){fitView(lastFit);setTimeout(declutter,60);});
 function LL(p){return new K.LatLng(p[0],p[1]);}
-function clear(){objs.forEach(function(o){o.setMap(null);});objs=[];}
-function overlay(pos,html,click,z,yAnchor){var el=document.createElement('div');el.innerHTML=html;var node=el.firstChild;
+function clear(){objs.forEach(function(o){o.setMap(null);});objs=[];if(clusterer)clusterer.clear();}
+function overlay(pos,html,click,z,yAnchor,later){var el=document.createElement('div');el.innerHTML=html;var node=el.firstChild;
  if(click){node.addEventListener('click',function(e){e.stopPropagation();click();});}
- var o=new K.CustomOverlay({position:LL(pos),content:node,yAnchor:yAnchor==null?0.5:yAnchor,zIndex:z||1,clickable:!!click});o.setMap(map);objs.push(o);}
+ var o=new K.CustomOverlay({position:LL(pos),content:node,yAnchor:yAnchor==null?0.5:yAnchor,zIndex:z||1,clickable:!!click});
+ if(later)return o;o.setMap(map);objs.push(o);return o;}
+/* 쉼터 핀 묶음: 구를 확대했을 때 핀 수십 개가 겹치지 않게. 더 확대하면(레벨 4 이하) 펼쳐진다. 묶음을 누르면 그만큼 확대 */
+function getClusterer(){if(!clusterer&&K.MarkerClusterer)clusterer=new K.MarkerClusterer({map:map,averageCenter:true,minLevel:5,gridSize:40,minClusterSize:3,
+ calculator:[10,30],styles:[{},{},{}].map(function(){return {minWidth:'34px',height:'34px',padding:'0 6px',boxSizing:'border-box',borderRadius:'17px',background:'#1F5FD6',color:'#fff',border:'2.5px solid #fff',fontSize:'13px',fontWeight:'700',lineHeight:'29px',textAlign:'center',boxShadow:'0 1px 4px rgba(20,26,36,.3)'};})});
+ return clusterer;}
 function draw(d){
  if(!map){pending=d;return;}
  clear();
@@ -97,10 +104,14 @@ function draw(d){
    objs.push(g);K.event.addListener(g,'click',function(){send({type:'gu',gu:p.gu});});});
    if(p.icon)overlay(p.c,'<div class="ic" style="color:'+p.iconColor+'"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="'+p.iconColor+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+ICONS[p.icon]+'</svg></div>',function(){send({type:'gu',gu:p.gu});},2);});
  if(d.route&&d.route.coords.length>1){var line=new K.Polyline({map:map,path:d.route.coords.map(LL),strokeWeight:6,strokeColor:d.accent,strokeOpacity:.9,strokeStyle:d.route.dashed?'shortdash':'solid'});objs.push(line);
+   if(d.route.lead&&d.route.lead.length>1){var ld=new K.Polyline({map:map,path:d.route.lead.map(LL),strokeWeight:4,strokeColor:d.accent,strokeOpacity:.75,strokeStyle:'shortdot'});objs.push(ld);}
    if(d.route.note){var c=d.route.coords,mid=[(c[0][0]+c[c.length-1][0])/2,(c[0][1]+c[c.length-1][1])/2];overlay(mid,'<div class="note">'+d.route.note+'</div>',null,5);}}
+ var clustered=[];
  (d.pins||[]).forEach(function(p){var cls=(p.closed?' closed':'')+(p.selected?' sel':'');
    if(p.hi&&p.label)overlay([p.lat,p.lon],'<div class="tag'+(p.selected?' sel':'')+'" data-z="'+(p.selected?99:(p.z||8))+'">'+p.label+'</div>',function(){send({type:'pin',id:p.id});},p.selected?30:(p.z||8),1);
+   else if(d.cluster&&!p.selected&&getClusterer())clustered.push(overlay([p.lat,p.lon],'<div class="pin'+cls+'"></div>',function(){send({type:'pin',id:p.id});},4,null,true));
    else overlay([p.lat,p.lon],'<div class="pin'+cls+'"></div>',function(){send({type:'pin',id:p.id});},p.selected?9:4);});
+ if(clustered.length)getClusterer().addMarkers(clustered);
  if(d.me)overlay(d.me,'<div class="me"></div>',null,10);
  if(d.viewKey!==lastView){lastView=d.viewKey;lastFit=d;fitView(d);}
  setTimeout(declutter,60);
@@ -114,7 +125,7 @@ function declutter(){var t=Array.prototype.slice.call(document.querySelectorAll(
 window.__set=function(d){try{draw(d);}catch(e){send({type:'log',msg:'draw '+e});}};
 window.addEventListener('message',function(e){try{var d=typeof e.data==='string'?JSON.parse(e.data):e.data;if(d&&d.__map)window.__set(d.__map);}catch(_){}});
 document.addEventListener('message',function(e){try{var d=JSON.parse(e.data);if(d&&d.__map)window.__set(d.__map);}catch(_){}});
-var s=document.createElement('script');s.src='https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey=${encodeURIComponent(key)}';
+var s=document.createElement('script');s.src='https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&libraries=clusterer&appkey=${encodeURIComponent(key)}';
 s.onerror=function(){send({type:'fail',reason:'sdk'});};
 s.onload=function(){if(!window.kakao||!kakao.maps){send({type:'fail',reason:'sdk'});return;}kakao.maps.load(function(){K=kakao.maps;
  map=new K.Map(document.getElementById('m'),{center:new K.LatLng(37.5665,126.978),level:8});

@@ -16,6 +16,7 @@ from pyproj import Transformer
 
 TO_5186 = Transformer.from_crs(4326, 5186, always_xy=True)
 NEIGHBOR_MAX = 3            # 이웃 칸 탐색 반경(칸) = 300m  (결정대기 18번)
+CLOSE_STRAIGHT_M = 100.0    # 구청 기준 목록에서 이 거리 안은 직선거리로
 DRIVE_SNAP_MAX = 300.0      # 차도 연결 거리 허용치(m): 칸에서 차도까지 걸어 나가는 거리
 KIND_LABEL = {"heat_shelter": "무더위 쉼터", "mobile_worker": "이동노동자 쉼터"}
 PENDING_KINDS = {"convenience": "편의점 동행쉼터", "moto_service": "이륜차 정비센터"}
@@ -148,6 +149,12 @@ class ShelterIndex:
         return {"in_seoul": True, "gu": str(t.gu[k]), "dong": (str(self.dong[k]) or None) if self.dong is not None else None,
                 "cell": None if i is None else f"w{i}", "approximate": bool(approx or exact is None)}
 
+    @staticmethod
+    def to_xy(lat: float, lon: float) -> tuple[float, float]:
+        """공개 좌표(구청 등)만 쓴다. 사용자 좌표에는 쓰지 않는다."""
+        x, y = TO_5186.transform(lon, lat)
+        return float(x), float(y)
+
     def cell_xy(self, cell_index: int) -> Optional[tuple[float, float]]:
         """칸 중심(EPSG:5186). 차 경로 출발점으로 실제 좌표 대신 쓴다."""
         t = self.tables["walk"]
@@ -227,6 +234,32 @@ class ShelterIndex:
         xs = [self._public(s) for s in self.shelters if s["gu"] == gu]
         xs = sorted(xs, key=lambda s: (s["kind"] != "mobile_worker", s["indoor"] != "실내", s["name"]))
         return self._order_open(xs, now)
+
+    def by_gu_from(self, gu: str, dists: Optional[np.ndarray], mode: str, now=None, origin_xy=None,
+                   exact_xy=None) -> list[dict]:
+        """구 쉼터를 기준점(내 칸 또는 구청 칸)에서 가까운 순으로. 거리는 보행망 거리.
+        차는 같은 거리를 서울 평균 속도로 나눈 대략값(차도 거리표는 칸마다 가까운 5곳뿐이라서).
+        보행망으로 닿지 않는 곳은 직선거리(straight=True)."""
+        out = []
+        for i, s in enumerate(self.shelters):
+            if s["gu"] != gu:
+                continue
+            d = float(dists[i]) if dists is not None else np.inf
+            if exact_xy is not None:     # 구청처럼 정확한 기준점: 100m 안은 직선거리(칸 가운데가 다른 길에 붙어 돌아가는 것 방지)
+                sd = float(np.hypot(self.sx[i] - exact_xy[0], self.sy[i] - exact_xy[1]))
+                if sd < CLOSE_STRAIGHT_M:
+                    d = min(d, sd)
+            straight = not np.isfinite(d)
+            if straight and origin_xy is not None:
+                d = float(np.hypot(self.sx[i] - origin_xy[0], self.sy[i] - origin_xy[1]))
+            it = self._public(s) | {"distance_m": int(round(d)) if np.isfinite(d) else None, "straight": straight}
+            if np.isfinite(d) and not straight:
+                it |= self._minutes(mode, d)
+            else:
+                it |= {"minutes": None, "provisional": False}
+            out.append(it)
+        out.sort(key=lambda x: (x["straight"], x["distance_m"] if x["distance_m"] is not None else 1e12))
+        return self._order_open(out, now, keep_order=True)
 
     def first_indoor(self, cell_index: int, mode: str, now=None) -> Optional[dict]:
         """알림 문구용: 칸에서 가장 가까운 실내 쉼터 하나(지금 연 곳 우선). 보행표·차도표는 같은 칸 순서."""

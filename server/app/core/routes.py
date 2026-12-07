@@ -22,6 +22,7 @@ from scipy.sparse.csgraph import dijkstra
 log = logging.getLogger("app.routes")
 TO_WGS = Transformer.from_crs(5186, 4326, always_xy=True)
 WALK_LIMIT_M = 8000.0
+DIST_LIMIT_M = 15000.0      # 구 목록 거리: 구청에서 구 끝까지(서울 구 하나는 대부분 10km 안)
 KAKAO_DIRECTIONS = "https://apis-navi.kakaomobility.com/v1/directions"
 
 
@@ -92,6 +93,35 @@ class WalkRouter:
         total = net + cs + ss
         return {"mode": "walk", "coords": _latlon(pts), "distance_m": int(round(total)),
                 "minutes": max(1, round(total / self.m_per_min)), "provisional": False, "source": "보행망(Gate 3) 최단경로"}
+
+
+    def distances(self, cell: int) -> Optional[np.ndarray]:
+        """칸 → 모든 쉼터 보행망 거리(m). 닿지 않으면 inf. 구 목록 '거리 순'에 쓴다(같은 칸은 기억해 둔다)."""
+        if not self.available:
+            return None
+        cache = self.__dict__.setdefault("_dcache", {})
+        if cell in cache:
+            return cache[cell]
+        g = self._load()
+        if not 0 <= cell < len(g["cell_edge"]):
+            return None
+        u, v, w = g["u"], g["v"], g["w"]
+        ce, cf, cs = int(g["cell_edge"][cell]), float(g["cell_frac"][cell]), float(g["cell_snap"][cell])
+        starts = [(int(u[ce]), cf * float(w[ce])), (int(v[ce]), (1 - cf) * float(w[ce]))]
+        dist = dijkstra(g["G"], directed=True, indices=[a for a, _ in starts], limit=DIST_LIMIT_M)
+        se, sf = g["sh_edge"].astype(int), g["sh_frac"].astype(float)
+        sw = w[se].astype(float)
+        best = np.full(len(se), np.inf)
+        for i, (_, off) in enumerate(starts):
+            best = np.minimum(best, off + dist[i, u[se]] + sf * sw)
+            best = np.minimum(best, off + dist[i, v[se]] + (1 - sf) * sw)
+        same = se == ce                                   # 같은 간선 위
+        best[same] = np.minimum(best[same], np.abs(cf - sf[same]) * sw[same])
+        out = best + cs + g["sh_snap"].astype(float)
+        if len(cache) > 64:
+            cache.clear()
+        cache[cell] = out
+        return out
 
 
 class CarRouter:

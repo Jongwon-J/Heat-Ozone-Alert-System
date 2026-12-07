@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from .adapters.base import GU_LIST
 from .core.service import Service
-from .settings import settings
+from .settings import _load as _load_cfg, settings
 
 COORD_RE = re.compile(r"(lat|lon|lng|latitude|longitude)\W", re.I)
 
@@ -112,10 +112,32 @@ def nearest(req: NearestReq):
     return svc.shelters.nearest(req.lat, req.lon, req.mode, req.indoor_only, req.kinds, now=svc.now())
 
 
+GU_OFFICES = {o["gu"]: o for o in _load_cfg("gu_offices.json")["items"]}
+
+
 @app.get("/v1/shelters/by-gu")
-def by_gu(gu: str):
+def by_gu(gu: str, mode: Literal["walk", "car"] = "walk", cell: Optional[str] = None):
+    """구 쉼터 목록. 거리 기준점: cell(내 100m 칸, 서울 안일 때)이 있으면 내 위치, 없으면 그 구 구청.
+    좌표는 받지 않는다(칸 번호만). 거리는 보행망 거리, 차 시간은 서울 평균 속도로 나눈 대략값."""
     _check_gu(gu)
-    return {"gu": gu, "items": svc.shelters.by_gu(gu, now=svc.now()), "note": "위치를 켜면 가까운 순으로 보여 드려요"}
+    if cell is not None and not re.fullmatch(r"w\d{1,6}", cell):
+        raise HTTPException(400, "칸 번호 형식이 아니에요")
+    office = GU_OFFICES.get(gu)
+    if cell:
+        ci, origin = int(cell[1:]), {"kind": "me", "name": "내 위치"}
+    else:
+        oc = svc.shelters.cell_id(office["lat"], office["lon"]) if office else None
+        ci = int(oc[1:]) if oc else None
+        origin = {"kind": "office", "name": office["name"], "address": office["address"],
+                  "lat": office["lat"], "lon": office["lon"]} if office else None
+    dists = svc.walk_router.distances(ci) if ci is not None else None
+    oxy = svc.shelters.cell_xy(ci) if ci is not None else None
+    exact = svc.shelters.to_xy(office["lat"], office["lon"]) if (office and not cell) else None
+    items = svc.shelters.by_gu_from(gu, dists, mode, now=svc.now(), origin_xy=exact or oxy, exact_xy=exact) if dists is not None \
+        else svc.shelters.by_gu(gu, now=svc.now())
+    return {"gu": gu, "mode": mode, "origin": origin if dists is not None else None, "items": items,
+            "basis": "보행 길 거리" + (" · 차 시간은 서울 평균 속도(22km/h)로 잰 대략값" if mode == "car" else ""),
+            "note": "위치를 켜면 내 위치 기준 거리로 보여 드려요"}
 
 
 @app.get("/v1/shelters/all")

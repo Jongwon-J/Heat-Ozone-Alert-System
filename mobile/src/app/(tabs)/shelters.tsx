@@ -7,7 +7,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { api } from '../../api/endpoints';
-import type { NearestResponse, Shelter, TravelMode } from '../../api/types';
+import type { ByGuResponse, NearestResponse, Shelter, TravelMode } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { GuPicker } from '../../components/GuPicker';
@@ -46,25 +46,32 @@ export default function Shelters() {
   const [phase, setPhase] = useState<Phase>('locating');
   const [res, setRes] = useState<NearestResponse | null>(null);
   const [list, setList] = useState<Shelter[]>([]);
+  const [origin, setOrigin] = useState<ByGuResponse['origin']>(null);
   const [listGu, setListGu] = useState<string | null>(params.gu ?? s.gu);
   const [picker, setPicker] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const seq = useRef(0);          // 늦게 온 이전 응답 무시
   const pos = place.status === 'ok' ? place.pos : null;
 
-  const latest = useRef({ mode, indoorOnly, workerOnly, listGu, phase });
-  latest.current = { mode, indoorOnly, workerOnly, listGu, phase };
+  const myCell = place.status === 'ok' ? place.cell : null;
+  const latest = useRef({ mode, indoorOnly, workerOnly, listGu, phase, cell: myCell });
+  latest.current = { mode, indoorOnly, workerOnly, listGu, phase, cell: myCell };
 
-  const loadGu = useCallback(async (gu: string | null, indoor: boolean, worker: boolean) => {
+  // 구 목록: 서울 안 위치(칸)가 있으면 내 위치 기준, 없으면(서울 밖·위치 없음) 그 구 구청 기준 거리 순
+  const loadGu = useCallback(async (gu: string | null, indoor: boolean, worker: boolean, cell?: string | null, m?: TravelMode) => {
     const my = ++seq.current;
     setShowAll(false);
     if (!gu) return setList([]);
     try {
-      const r = await api.byGu(gu);
-      if (my === seq.current) setList(filterShelters(r.items, indoor, worker));
+      const r = await api.byGu(gu, m ?? latest.current.mode, cell ?? null);
+      if (my !== seq.current) return;
+      setOrigin(r.origin);
+      setList(filterShelters(r.items, indoor, worker));
     } catch {
       const all = (await loadAllShelters()) ?? [];
-      if (my === seq.current) setList(filterShelters(all.filter((x) => x.gu === gu), indoor, worker));
+      if (my !== seq.current) return;
+      setOrigin(null);
+      setList(filterShelters(all.filter((x) => x.gu === gu), indoor, worker));
     }
   }, []);
 
@@ -74,18 +81,18 @@ export default function Shelters() {
     const indoor = o.indoor ?? L.indoorOnly;
     const worker = o.worker ?? L.workerOnly;
     // 위치를 거부했거나 구 목록을 보는 중이면 다시 묻지 않는다('위치 새로고침'을 누를 때만)
-    if ((L.phase === 'denied' || L.phase === 'byGu' || L.phase === 'outside') && !o.relocate) return loadGu(L.listGu, indoor, worker);
+    if ((L.phase === 'denied' || L.phase === 'byGu' || L.phase === 'outside') && !o.relocate) return loadGu(L.listGu, indoor, worker, L.phase === 'byGu' ? L.cell : null, m);
     const my = ++seq.current;
     setPhase('locating');
     const p = await place.refresh({ ask: true, force: !!o.relocate });
     if (my !== seq.current) return;
     if (p.status === 'outside') {
       setPhase('outside');
-      return loadGu(L.listGu, indoor, worker);
+      return loadGu(L.listGu, indoor, worker, null, m);
     }
     if (!p.pos || (p.status !== 'ok' && p.status !== 'error')) {
       setPhase(p.status === 'denied' ? 'denied' : 'error');
-      return loadGu(L.listGu, indoor, worker);
+      return loadGu(L.listGu, indoor, worker, null, m);
     }
     if (o.relocate && s.shareLocation) reRegister();
     setPhase('loading');
@@ -94,7 +101,7 @@ export default function Shelters() {
       if (my !== seq.current) return;
       if (r.out_of_seoul) {
         setPhase('outside');
-        return loadGu(L.listGu, indoor, worker);
+        return loadGu(L.listGu, indoor, worker, null, m);
       }
       setRes(r);
       setPhase('ready');
@@ -118,7 +125,7 @@ export default function Shelters() {
       setListGu(pr.gu);
       setPhase('byGu');
       latest.current.phase = 'byGu';
-      loadGu(pr.gu, latest.current.indoorOnly, latest.current.workerOnly);
+      loadGu(pr.gu, latest.current.indoorOnly, latest.current.workerOnly, latest.current.cell);
       router.setParams({ gu: undefined });
     } else if (pr.from === 'alert') {
       setIndoorOnly(true);
@@ -180,7 +187,7 @@ export default function Shelters() {
         </Pressable>
       </View>
 
-      {!byGuMode ? <Segmented label="이동 수단" value={mode} onChange={(m) => change({ m })} items={TRAVEL_ITEMS} /> : null}
+      <Segmented label="이동 수단" value={mode} onChange={(m) => change({ m })} items={TRAVEL_ITEMS} />
       <View style={styles.toggles}>
         <Toggle label="지금 열린 곳만" on={openOnly} onPress={() => setOpenOnly(!openOnly)} />
         <Toggle label="실내만" on={indoorOnly} onPress={() => change({ indoor: !indoorOnly })} />
@@ -211,12 +218,12 @@ export default function Shelters() {
           <View style={styles.guRow}>
             <View style={{ flex: 1 }}>
               <Txt v="heading">{`${listGu ?? '구 미선택'} 쉼터 ${guList.length}곳`}</Txt>
-              <Txt tone="sub">지금 열린 곳부터</Txt>
+              <Txt tone="sub" accessibilityLiveRegion="polite">{origin ? `${origin.kind === 'office' ? origin.name : '내 위치'} 기준 거리 · 가까운 순` : '지금 열린 곳부터'}</Txt>
             </View>
             <Button small label="다른 구" onPress={() => setPicker(true)} />
           </View>
           {phase === 'byGu' ? <Button icon="LocateFixed" label="내 주변으로 돌아가기" onPress={() => { latest.current.phase = 'locating'; load({ relocate: true }); }} /> : null}
-          <View>{shown.map((it) => <Row key={it.id} it={it} mode={mode} origin={null} hideTime same={same(it)} />)}</View>
+          <View>{shown.map((it) => <Row key={it.id} it={it} mode={mode} origin={pos} hideTime={!origin} straight={it.straight} same={same(it)} />)}</View>
           {guList.length > shown.length ? <Button label={`나머지 ${guList.length - shown.length}곳 더 보기`} onPress={() => setShowAll(true)} /> : null}
         </View>
       ) : null}
@@ -238,12 +245,13 @@ export default function Shelters() {
       ) : null}
 
       <View style={{ gap: space.xs }}>
-        {note && !byGuMode ? <Txt v="caption" tone="sub">{note}</Txt> : null}
+        {note ? <Txt v="caption" tone="sub">{note}</Txt> : null}
+        {byGuMode && origin ? <Txt v="caption" tone="sub">거리는 보행 길 기준이에요</Txt> : null}
         <Txt v="caption" tone="sub">공휴일엔 운영시간이 다를 수 있어요</Txt>
       </View>
 
       <GuPicker visible={picker} value={listGu} onClose={() => setPicker(false)}
-        onPick={(g) => { setListGu(g); loadGu(g, indoorOnly, workerOnly); }} />
+        onPick={(g) => { setListGu(g); loadGu(g, indoorOnly, workerOnly, phase === 'byGu' ? myCell : null); }} />
     </Screen>
   );
 }

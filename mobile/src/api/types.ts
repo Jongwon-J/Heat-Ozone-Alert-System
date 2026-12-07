@@ -56,6 +56,13 @@ export type Shelter = {
   minutes?: number | null;
   provisional?: boolean;
   open_now?: boolean | null;
+  straight?: boolean;               // 보행망으로 닿지 않아 직선거리
+};
+
+/** 구 쉼터 목록: 거리 기준점(내 위치 또는 구청) */
+export type ByGuResponse = {
+  gu: string; mode?: TravelMode; items: Shelter[]; note: string; basis?: string;
+  origin: { kind: 'me' | 'office'; name: string; address?: string; lat?: number; lon?: number } | null;
 };
 
 export type Place = { in_seoul: boolean; gu: string | null; dong: string | null; cell: string | null; approximate?: boolean };

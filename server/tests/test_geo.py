@@ -113,3 +113,43 @@ def test_demo_delay_marks_stale_and_keeps_latest(client):
     it = client.get("/v1/status", params={"gu": "강서구"}).json()["items"][0]
     assert it["ozone"]["label_hour"] == 15 and it["ozone"]["stale"] is False
     client.post("/v1/demo/stop")
+
+
+@needs
+def test_by_gu_office_basis_sorted_with_minutes(client):
+    """서울 밖·위치 없음: 구청 기준 거리 순, 카드마다 거리·시간이 있다(구청 바로 옆 쉼터는 직선거리로 보정)."""
+    r = client.get("/v1/shelters/by-gu", params={"gu": "강남구"}).json()
+    assert r["origin"]["kind"] == "office" and r["origin"]["name"] == "강남구청"
+    d = [x["distance_m"] for x in r["items"] if not x["straight"]]
+    assert d == sorted(d) and len(d) >= 40
+    assert all(x["minutes"] for x in r["items"] if not x["straight"])
+    assert r["items"][0]["distance_m"] < 100        # 구청 건물 안 쉼터
+
+
+@needs
+def test_by_gu_me_basis_matches_nearest_table(client):
+    """서울 안: 내 100m 칸 기준 보행 거리가 가까운 쉼터 표와 같다."""
+    cell = client.post("/v1/locate", json=HWAGOK).json()["cell"]
+    near = client.post("/v1/shelters/nearest", json={**HWAGOK, "mode": "walk"}).json()["items"]
+    r = client.get("/v1/shelters/by-gu", params={"gu": "강서구", "cell": cell}).json()
+    assert r["origin"]["kind"] == "me"
+    by_id = {x["id"]: x["distance_m"] for x in r["items"]}
+    for it in near[:3]:
+        if it["gu"] == "강서구":
+            assert abs(by_id[it["id"]] - it["distance_m"]) <= 1
+
+
+@needs
+def test_by_gu_car_minutes_provisional_and_bad_cell(client):
+    r = client.get("/v1/shelters/by-gu", params={"gu": "강남구", "mode": "car"}).json()
+    assert r["items"][0]["provisional"] is True and "22km/h" in r["basis"]
+    assert client.get("/v1/shelters/by-gu", params={"gu": "강남구", "cell": "37.5,127.0"}).status_code == 400
+
+
+def test_gu_offices_complete():
+    import json
+    from app.adapters.base import GU_LIST
+    from app.settings import CONFIG_DIR
+    items = json.loads((CONFIG_DIR / "gu_offices.json").read_text(encoding="utf-8"))["items"]
+    assert sorted(o["gu"] for o in items) == sorted(GU_LIST)
+    assert all(37.4 < o["lat"] < 37.7 and 126.7 < o["lon"] < 127.2 for o in items)

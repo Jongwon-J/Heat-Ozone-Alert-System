@@ -7,7 +7,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { api } from '../../api/endpoints';
-import type { GuStatus, RouteResponse, Shelter, StatusResponse, TravelMode } from '../../api/types';
+import type { ByGuResponse, GuStatus, RouteResponse, Shelter, StatusResponse, TravelMode } from '../../api/types';
 import guLL from '../../assets/seoul_gu_ll.json';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
@@ -23,7 +23,7 @@ import { Txt } from '../../components/Txt';
 import type { LatLon, MapData } from '../../logic/mapHtml';
 import { isDanger, layerKey, legendFor, measuredCaption, polyStyle, type Layer } from '../../logic/mapLayer';
 import { STATE_ICON } from '../../logic/status';
-import { distanceText, hoursText, shelterName } from '../../logic/travel';
+import { distanceText, hoursText, shelterName, travelMain } from '../../logic/travel';
 import { useCachedFetch } from '../../state/cache';
 import { useLive } from '../../state/live';
 import { usePlace } from '../../state/place';
@@ -53,6 +53,7 @@ export default function MapScreen() {
   const [route, setRoute] = useState<RouteState>({ status: 'idle', mode: s.travelMode });
   const [failed, setFailed] = useState(false);
   const [sheetH, setSheetH] = useState(0);
+  const [origin, setOrigin] = useState<ByGuResponse['origin']>(null);
   const demoRunning = !!meta?.demo?.running;
   const st = useCachedFetch<StatusResponse>('status:all', () => api.status(), demoRunning ? tick : Math.floor(tick / 5));
   const byGu = useMemo(() => Object.fromEntries((st.data?.items ?? []).map((i) => [i.gu, i])) as Record<string, GuStatus>, [st.data]);
@@ -67,11 +68,13 @@ export default function MapScreen() {
     setShelters([]);
     if (!sel) return;
     let alive = true;
-    api.byGu(sel).then((r) => alive && setShelters(r.items)).catch(() => {});
+    // 거리 순(내 100m 칸 기준, 위치가 없으면 그 구 구청 기준). 좌표는 보내지 않는다
+    api.byGu(sel, s.travelMode, place.status === 'ok' ? place.cell : null)
+      .then((r) => alive && (setShelters(r.items), setOrigin(r.origin))).catch(() => {});
     return () => {
       alive = false;
     };
-  }, [sel]);
+  }, [sel, s.travelMode, place.cell]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 핀을 고르면 경로(내 위치 칸 번호 + 쉼터 번호만 보냄)
   const loadRoute = (it: Shelter, mode: TravelMode) => {
@@ -93,7 +96,8 @@ export default function MapScreen() {
     const r = route.r;
     let line: MapData['route'] = null;
     if (pin && me) {
-      if (r?.available && r.coords?.length) line = { coords: r.coords, dashed: false };
+      // 경로는 내 칸 가운데에서 시작하므로, 실제 내 위치 점에서 시작점까지 짧은 점선을 잇는다
+      if (r?.available && r.coords?.length) line = { coords: r.coords, dashed: false, lead: [me, r.coords[0]] };
       else if (route.status === 'done' && route.mode === 'walk') line = { coords: [me, [pin.lat, pin.lon]], dashed: true, note: '실제 경로 아님' };
     }
     return {
@@ -109,18 +113,13 @@ export default function MapScreen() {
       pins: shelters.map((x) => ({ id: x.id, lat: x.lat, lon: x.lon, closed: x.open_now === false, selected: pin?.id === x.id,
         hi: pin?.id === x.id, label: pin?.id === x.id ? shelterName(x.name) : undefined })),
       pad: sel ? [24, 24, sheetH + 24, 24] : [20, 16, 20, 16],
-      me, route: line, interactive: true, accent: c.accent, polyOpacity: sel ? mapFillOpacity - 0.15 : mapFillOpacity,
+      me, route: line, interactive: true, cluster: !!sel, accent: c.accent, polyOpacity: sel ? mapFillOpacity - 0.15 : mapFillOpacity,
     };
   }, [sel, pin, route, shelters, byGu, layer, warn, warnKnown, sheetH, me?.[0], me?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cur = sel ? byGu[sel] : undefined;
-  // 시트 목록: 내 위치가 있으면 가까운 순(직선, 목록 순서용), 없으면 지금 열린 곳부터
-  const nearFirst = useMemo(() => {
-    if (!me) return shelters;
-    const k = Math.cos((me[0] * Math.PI) / 180);
-    const d = (x: Shelter) => (x.lat - me[0]) ** 2 + ((x.lon - me[1]) * k) ** 2;
-    return [...shelters].sort((a, b) => d(a) - d(b));
-  }, [shelters, me?.[0], me?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 시트 목록: 서버가 준 거리 순(내 위치 또는 구청 기준)
+  const nearFirst = shelters;
   const alerts = (st.data?.items ?? []).filter((i) => isDanger(layerKey(i, layer, warn, warnKnown))).map((i) => i.gu);
   const toggle = (
     <Segmented label="지도에 보여 줄 것" value={layer} onChange={setLayer}
@@ -168,13 +167,14 @@ export default function MapScreen() {
             ) : cur ? (
               <>
                 <GuSummary g={cur} data={st.data} onClose={() => setSel(null)} flat />
-                <Txt v="caption" tone="sub" style={{ marginTop: space.sm }}>{shelters.length ? `쉼터 ${shelters.length}곳 · 핀을 누르면 경로가 나와요` : '쉼터 불러오는 중…'}</Txt>
+                <Txt v="caption" tone="sub" style={{ marginTop: space.sm }}>{shelters.length ? `쉼터 ${shelters.length}곳 · ${origin?.kind === 'office' ? `${origin.name} 기준 거리` : '가까운 순'} · 핀을 누르면 경로` : '쉼터 불러오는 중…'}</Txt>
                 <ScrollView style={{ maxHeight: 88 }}>
                   {nearFirst.slice(0, 12).map((x) => (
                     <Pressable key={x.id} accessibilityRole="button" onPress={() => pickPin(x.id)} style={[styles.shRow, { borderBottomColor: c.line }]}>
                       <Icon name="Building2" color={x.open_now === false ? c.disabled : c.accent} size={18} />
                       <Txt numberOfLines={1} style={{ flex: 1 }} color={x.open_now === false ? c.textSub : c.text}>{shelterName(x.name)}</Txt>
                       {x.open_now === false ? <Badge label="닫힘" /> : null}
+                      {x.minutes != null ? <Txt v="label" tone={x.open_now === false ? 'sub' : 'text'}>{travelMain(x, s.travelMode).main}</Txt> : null}
                     </Pressable>
                   ))}
                 </ScrollView>
@@ -185,7 +185,7 @@ export default function MapScreen() {
         ) : null}
       </View>
       {/* 범례는 지도 카드 밖 아래(지도 아래쪽을 가리지 않게). 좁으면 두 줄로 접힘 */}
-      <Legend layer={layer} />
+      {!sel ? <Legend layer={layer} /> : null}
     </Screen>
   );
 }
