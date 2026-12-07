@@ -23,7 +23,7 @@ export function EventBanner() {
   if (path.startsWith('/shelters')) return null;
   const issueKey = banner.state === 'compound' || banner.state === 'heat' ? banner.state : 'blind';
   const tone = banner.kind === 'issue' ? s[issueKey] : banner.kind === 'release' ? s.safe : s.unknown;
-  const icon = banner.kind === 'issue' ? (banner.state === 'heat' ? 'Thermometer' : 'TriangleAlert') : banner.kind === 'release' ? 'CircleCheck' : 'Bell';
+  const icon = banner.kind === 'issue' ? (banner.state === 'heat' ? 'Thermometer' : banner.state === 'compound' ? 'OctagonAlert' : 'TriangleAlert') : banner.kind === 'release' ? 'CircleCheck' : 'Bell';
   const go = () => {
     dismissBanner();
     routeForNotification(banner.kind, notifData(banner));
@@ -38,7 +38,7 @@ export function EventBanner() {
             <Txt v="label" numberOfLines={1} style={{ flexShrink: 1 }}>{banner.title.replace(/^\[쉼표\]\s*/, '')}</Txt>
             {banner.example ? <Badge label="예시" color={c.textSub} bg={c.surface} /> : null}
           </View>
-          <Txt v="caption" tone="sub" numberOfLines={2}>{banner.body.replace(/\s*\(예시 알림\)$/, '')}</Txt>
+          <Txt v="caption" tone="sub" numberOfLines={3}>{banner.body.replace(/\s*\(예시 알림\)$/, '')}</Txt>
         </View>
         <Icon name="ChevronRight" color={c.textSub} size={20} />
       </Pressable>

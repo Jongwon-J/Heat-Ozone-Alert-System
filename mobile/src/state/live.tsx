@@ -28,7 +28,7 @@ type LiveCtx = {
   dismissBanner: () => void;
   startDemo: (date?: string | null) => Promise<void>;
   stopDemo: () => Promise<void>;
-  refreshMeta: () => Promise<void>;
+  refreshMeta: () => Promise<unknown>;
   reRegister: () => void;
   notifPerm: Perm;
   refreshNotifPerm: () => Promise<void>;
@@ -114,14 +114,16 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refreshNotifPerm]);
 
-  const refreshMeta = useCallback(async () => {
+  const refreshMeta = useCallback(async (): Promise<Meta | null> => {
     try {
       const m = await api.meta();
       setMeta(m);
       setOnline(true);
       AsyncStorage.setItem(META_KEY, JSON.stringify(m)).catch(() => {});
+      return m;
     } catch {
       setOnline(false);
+      return null;
     }
   }, []);
 
@@ -157,10 +159,13 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     if (!ready) return;
     let stop = false;
     const loop = async () => {
-      await refreshMeta();
+      const m = await refreshMeta();
       if (stop) return;
       setTick((t) => t + 1);
       if (!s.gu || !active.current || seen.current == null) return;
+      // 데모 시나리오의 구·예시 위치가 아직 적용되기 전이면 이번엔 묻지 않는다(다른 구 발령이 한도를 먼저 채우지 않게)
+      const sc = m?.demo?.running ? m.demo.scenario : null;
+      if (sc?.place && (!demoPosition() || (sc.gu && sc.gu !== s.gu))) return;
       try {
         // 데모 예시 위치는 공개 좌표라 위치 공유를 끈 상태에서도 보낸다(알림에 쉼터 문장)
         const pos = demoPosition() ?? (s.shareLocation ? lastPosition() : null);
