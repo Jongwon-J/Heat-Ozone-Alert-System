@@ -66,6 +66,10 @@ export default function MapScreen() {
   useEffect(() => {
     setPin(null);
     setShelters([]);
+  }, [sel]);
+  // 데모: 가상 시각의 '시'가 바뀌면 열림·닫힘을 다시 받는다(고른 핀은 그대로)
+  const demoHour = meta?.demo?.running ? meta.now.slice(0, 13) : '';
+  useEffect(() => {
     if (!sel) return;
     let alive = true;
     // 거리 순(내 100m 칸 기준, 위치가 없으면 그 구 구청 기준). 좌표는 보내지 않는다
@@ -74,7 +78,7 @@ export default function MapScreen() {
     return () => {
       alive = false;
     };
-  }, [sel, s.travelMode, place.cell]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sel, s.travelMode, place.cell, demoHour]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 핀을 고르면 경로(내 위치 칸 번호 + 쉼터 번호만 보냄)
   const loadRoute = (it: Shelter, mode: TravelMode) => {

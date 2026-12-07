@@ -4,7 +4,7 @@
  */
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { api } from '../api/endpoints';
-import { locateOnce, permissionState } from './location';
+import { demoPosition, locateOnce, permissionState } from './location';
 import { useSettings } from './settings';
 
 export type PlaceStatus = 'idle' | 'locating' | 'ok' | 'outside' | 'denied' | 'error';
@@ -47,7 +47,8 @@ export function PlaceProvider({ children }: { children: React.ReactNode }) {
         setSt(next);
         return next;
       }
-      const pos = { lat: r.lat, lon: r.lon };
+      // 데모 중이면 늦게 끝난 GPS 결과 대신 데모 예시 위치(구가 오가며 알림이 두 번 세지지 않게)
+      const pos = demoPosition() ?? { lat: r.lat, lon: r.lon };
       try {
         const p = await api.locate(pos.lat, pos.lon);
         const next: PlaceState = { status: p.in_seoul ? 'ok' : 'outside', gu: p.gu, dong: p.dong, cell: p.cell, pos, at: Date.now() };

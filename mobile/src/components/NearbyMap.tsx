@@ -14,14 +14,22 @@ import { Icon } from './Icon';
 import { KakaoMap } from './KakaoMap';
 import { Txt } from './Txt';
 
+/** 이름표용 짧은 이름: 괄호 속 상세(층·호실)를 뺀다 */
+const shortName = (n: string) => n.replace(/\s*\(.*?\)\s*/g, '').slice(0, 14);
+
 const SPAN = 0.0045;   // 내 위치 반경 약 500m(위도 0.0045° ≈ 500m)가 늘 보이게. 이름표는 가까운 3곳만(결정대기 31 확정)
 
-export function NearbyMap({ pos, items, onAsk, status }: {
+export type Highlight = { id: number; name: string; lat: number; lon: number } | null;
+
+export function NearbyMap({ pos, items, onAsk, status, highlight }: {
   pos: { lat: number; lon: number } | null;
   items: Shelter[];
   status: 'none' | 'loading' | 'ready' | 'error';
   onAsk?: () => void;
+  highlight?: Highlight;      // 알림을 눌러 들어왔을 때: 알림 속 쉼터를 강조
 }) {
+  // 내 위치에서 2km 넘게 떨어진 쉼터(다른 동네 예시 알림)는 강조하지 않는다: 지도가 서울 전체로 넓어지지 않게
+  if (highlight && pos && Math.hypot((highlight.lat - pos.lat) * 111, (highlight.lon - pos.lon) * 88.4) > 2) highlight = null;
   const { c } = useTheme();
   const [failed, setFailed] = useState(false);
   const top = items.slice(0, 3);
@@ -29,15 +37,25 @@ export function NearbyMap({ pos, items, onAsk, status }: {
     if (!pos) return null;
     const me: LatLon = [pos.lat, pos.lon];
     const fit: LatLon[] = [[pos.lat - SPAN, pos.lon - SPAN * 1.25], [pos.lat + SPAN, pos.lon + SPAN * 1.25], ...top.map((s) => [s.lat, s.lon] as LatLon)];
+    if (highlight) fit.push([highlight.lat, highlight.lon]);
+    const label = (s: Shelter) => (s.minutes != null ? `도보 ${s.minutes}분` : distanceText(s.distance_m));
+    const pins: MapData['pins'] = items.map((s, i) => {
+      const sel = highlight?.id === s.id;
+      return { id: s.id, z: sel ? 40 : 20 - i, lat: s.lat, lon: s.lon, hi: sel || (!highlight && i < 3) || (!!highlight && i < 2),
+        selected: sel, label: sel ? `${shortName(s.name)} · ${label(s)}` : label(s), closed: s.open_now === false };
+    });
+    if (highlight && !items.some((s) => s.id === highlight.id)) {
+      pins.push({ id: highlight.id, z: 40, lat: highlight.lat, lon: highlight.lon, hi: true, selected: true, label: shortName(highlight.name) });
+    }
     return {
-      viewKey: `${pos.lat.toFixed(4)},${pos.lon.toFixed(4)}:${top.map((s) => s.id).join(',')}`,
-      fit, me, interactive: false, accent: c.accent, polyOpacity: 0,
-      pins: items.map((s, i) => ({ id: s.id, z: 20 - i, lat: s.lat, lon: s.lon, hi: i < 3, label: s.minutes != null ? `도보 ${s.minutes}분` : distanceText(s.distance_m), closed: s.open_now === false })),
+      viewKey: `${pos.lat.toFixed(4)},${pos.lon.toFixed(4)}:${top.map((s) => s.id).join(',')}:${highlight?.id ?? ''}`,
+      fit, me, interactive: false, accent: c.accent, polyOpacity: 0, pins,
     };
-  }, [pos?.lat, pos?.lon, items, c.accent]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pos?.lat, pos?.lon, items, c.accent, highlight?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goMap = () => router.push('/map');
-  const first = top[0];
+  const hl = highlight ? items.find((s) => s.id === highlight.id) : undefined;
+  const first = hl ?? top[0];
   return (
     <Card pad={0} style={{ overflow: 'hidden' }}>
       <View style={styles.head}>
@@ -66,12 +84,15 @@ export function NearbyMap({ pos, items, onAsk, status }: {
       {pos && (failed || !data) ? <View style={{ height: space.xs }} /> : null}
       {pos && top.length ? (
         <View style={styles.list}>
-          {(failed ? top : top.slice(0, 1)).map((s, i) => (
+          {(failed ? top : first ? [first] : []).map((s, i) => (
             <Pressable key={s.id} accessibilityRole="button" onPress={goMap} style={styles.row}>
               <View style={[styles.num, { backgroundColor: i === 0 ? c.accent : c.accentSoft }]}>
                 <Txt v="caption" color={i === 0 ? c.onAccent : c.accent} style={{ fontWeight: '700' }}>{i + 1}</Txt>
               </View>
-              <Txt v="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>{s.name}</Txt>
+              <View style={{ flex: 1 }}>
+                <Txt v="bodyStrong" numberOfLines={1}>{s.name}</Txt>
+                {hl && s.id === hl.id ? <Txt v="caption" color={c.accent}>알림 속 쉼터</Txt> : null}
+              </View>
               <Txt v="label">{s.minutes != null ? `도보 ${s.minutes}분` : distanceText(s.distance_m)}</Txt>
             </Pressable>
           ))}

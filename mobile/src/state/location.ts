@@ -4,11 +4,18 @@
 import * as Location from 'expo-location';
 
 let last: { lat: number; lon: number; t: number } | null = null;
-export const lastPosition = () => (last && Date.now() - last.t < 30 * 60 * 1000 ? { lat: last.lat, lon: last.lon } : null);
+/** 데모 중에는 GPS 대신 시나리오의 예시 위치(공개 좌표)를 쓴다. null이면 GPS */
+let demoPos: { lat: number; lon: number } | null = null;
+export const setDemoPosition = (p: { lat: number; lon: number } | null) => {
+  demoPos = p;
+};
+export const demoPosition = () => demoPos;
+export const lastPosition = () => demoPos ?? (last && Date.now() - last.t < 30 * 60 * 1000 ? { lat: last.lat, lon: last.lon } : null);
 
 export type LocResult = { ok: true; lat: number; lon: number } | { ok: false; reason: 'denied' | 'unavailable' };
 
 export async function permissionState(): Promise<'granted' | 'denied' | 'undetermined'> {
+  if (demoPos) return 'granted';
   try {
     const p = await Location.getForegroundPermissionsAsync();
     return p.granted ? 'granted' : p.canAskAgain ? 'undetermined' : 'denied';
@@ -38,6 +45,7 @@ export async function canAskLocation(): Promise<boolean> {
 
 /** force=false면 30분 안에 잡은 위치를 다시 쓴다(배터리·시간 절약). */
 export async function locateOnce(ask: boolean, force = true): Promise<LocResult> {
+  if (demoPos) return { ok: true, ...demoPos };
   if (!force) {
     const p = lastPosition();
     if (p) return { ok: true, ...p };

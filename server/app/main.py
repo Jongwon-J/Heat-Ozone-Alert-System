@@ -285,6 +285,60 @@ def demo_stop(x_demo_key: Optional[str] = Header(None)):
     return svc.meta()
 
 
+@app.post("/v1/demo/pause")
+def demo_pause(x_demo_key: Optional[str] = Header(None)):
+    _demo_guard(x_demo_key)
+    svc.clock.pause()
+    return svc.meta()
+
+
+@app.post("/v1/demo/resume")
+def demo_resume(x_demo_key: Optional[str] = Header(None)):
+    _demo_guard(x_demo_key)
+    svc.clock.resume()
+    return svc.meta()
+
+
+@app.post("/v1/demo/step")
+def demo_step(x_demo_key: Optional[str] = Header(None)):
+    """다음 정시로(발표 중 '다음 시각')."""
+    _demo_guard(x_demo_key)
+    svc.clock.step()
+    return svc.meta()
+
+
+def _near_from(lat: Optional[float], lon: Optional[float], mode: str):
+    if lat is None or lon is None:
+        return None
+    cell = svc.shelters.cell_id(lat, lon)
+    return svc.shelters.first_indoor(int(cell[1:]), mode, svc.now()) if cell else None
+
+
+@app.post("/v1/demo/schedule")
+def demo_schedule(req: EventsReq):
+    """데모에서 앞으로 올 알림과 실제 몇 초 뒤인지(폰이 로컬 알림으로 미리 예약 → 백그라운드에서도 뜸)."""
+    _check_gu(req.gu)
+    if not settings.is_demo:
+        return {"session": "live", "items": []}
+    cell = svc.shelters.cell_id(req.lat, req.lon) if (req.lat is not None and req.lon is not None) else None
+    items = svc.demo_schedule(req.gu, int(cell[1:]) if cell else None, req.mode)
+    return {"session": svc.session, "paused": svc.clock.paused, "items": items}
+
+
+class PreviewReq(BaseModel):
+    kind: Literal["ozone", "heat", "blind", "compound", "release", "forecast"]
+    mode: Literal["walk", "car"] = "walk"
+
+
+@app.post("/v1/notify/preview")
+def notify_preview(req: PreviewReq):
+    """알림 미리보기(숨은 메뉴): 데모 A·B 날짜의 실제 측정값으로 만든 예시 알림 한 건."""
+    try:
+        return svc.preview(req.kind, req.mode)
+    except FileNotFoundError:
+        raise HTTPException(404, "데모 자료가 없어요(server/scripts/build_demo_bundle.py)")
+
+
 @app.get("/v1/demo")
 def demo_state():
     return svc.meta()

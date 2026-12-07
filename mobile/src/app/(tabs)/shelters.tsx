@@ -143,6 +143,17 @@ export default function Shelters() {
     if (params.gu || params.from) run();
   }, [params.gu, params.from]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 데모: 가상 시각의 '시'가 바뀌면 열림·닫힘을 다시 받는다
+  const demoHour = meta?.demo?.running ? meta.now.slice(0, 13) : '';
+  const firstHour = useRef(true);
+  useEffect(() => {
+    if (firstHour.current) {
+      firstHour.current = false;
+      return;
+    }
+    if (demoHour) load();
+  }, [demoHour]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const change = (o: { m?: TravelMode; indoor?: boolean; worker?: boolean }) => {
     if (o.m) update({ travelMode: o.m });
     if (o.indoor !== undefined) setIndoorOnly(o.indoor);

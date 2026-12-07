@@ -89,6 +89,7 @@ export type NearestResponse = {
 };
 
 export type AppEvent = {
+  source?: string;                 // 미리보기: 숫자를 가져온 자료
   id: string;
   kind: 'issue' | 'release' | 'close' | 'forecast';
   gu: string;
@@ -106,9 +107,18 @@ export type Meta = {
   mode: 'demo' | 'live';
   now: string;
   demo: {
-    date: string; running: boolean; phase: 'idle' | 'prev_evening' | 'playing' | 'ended'; session: string;
-    seconds_per_hour: number; label: string; dates: { date: string; title: string }[];
+    date: string; running: boolean; paused?: boolean; phase: 'idle' | 'prev_evening' | 'playing' | 'ended'; session: string;
+    seconds_per_hour: number; label: string; scenario?: DemoScenario | null; dates: DemoScenario[];
   } | null;
   travel: Record<TravelMode, TravelCfg>;
   notes: string[];
 };
+
+/** 데모 시나리오(A 사각지대 · B 복합 위험). place: GPS 대신 쓰는 예시 위치 */
+export type DemoScenario = {
+  date: string; title: string; key?: string; gu?: string; hidden?: boolean; prev_evening_example?: boolean;
+  place?: { name: string; lat: number; lon: number };
+};
+
+export type ScheduledEvent = AppEvent & { fire_in: number };
+export type PreviewKind = 'ozone' | 'heat' | 'blind' | 'compound' | 'release' | 'forecast';

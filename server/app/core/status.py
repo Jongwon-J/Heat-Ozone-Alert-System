@@ -42,9 +42,9 @@ def ozone_grade_word(o3: Optional[float]) -> Optional[str]:
         return None
     if o3 <= 0.030 + EPS:
         return "좋음"
-    if o3 <= 0.090 + EPS:
+    if o3 < 0.091 - EPS:          # 0.0901~0.0909는 '보통'(상태 판정 0.091 이상과 같게, 화면 표기 0.090)
         return "보통"
-    if o3 <= 0.150 + EPS:
+    if o3 < 0.151 - EPS:
         return "나쁨"
     return "매우나쁨"
 

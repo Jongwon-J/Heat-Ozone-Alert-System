@@ -54,3 +54,21 @@ export async function showLocal(title: string, body: string, data: Record<string
     await Notifications.scheduleNotificationAsync({ content: { title, body, data, sound: 'default' }, trigger: null });
   } catch {}
 }
+
+/** 몇 초 뒤 로컬 알림 예약(데모: 앱이 백그라운드여도 뜨게). 돌려준 id로 취소한다 */
+export async function scheduleLocal(title: string, body: string, data: Record<string, unknown>, seconds: number): Promise<string | null> {
+  if (!supported) return null;
+  try {
+    return await Notifications.scheduleNotificationAsync({
+      content: { title, body, data, sound: 'default' },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: Math.max(1, Math.round(seconds)), channelId: 'alerts' },
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function cancelScheduled(ids: string[]) {
+  if (!supported) return;
+  await Promise.all(ids.map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
+}

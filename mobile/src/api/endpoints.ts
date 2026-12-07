@@ -1,5 +1,5 @@
 import { request } from './client';
-import type { AppEvent, ByGuResponse, Meta, NearestResponse, Place, RouteResponse, Shelter, StatusResponse, Tomorrow, TravelMode } from './types';
+import type { AppEvent, ByGuResponse, PreviewKind, ScheduledEvent, Meta, NearestResponse, Place, RouteResponse, Shelter, StatusResponse, Tomorrow, TravelMode } from './types';
 
 const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) });
 
@@ -25,4 +25,12 @@ export const api = {
     request<{ ok: boolean }>('/v1/devices', post(b)),
   demoStart: (secondsPerHour?: number, date?: string | null) => request<Meta>('/v1/demo/start', post({ seconds_per_hour: secondsPerHour ?? null, date: date ?? null })),
   demoStop: () => request<Meta>('/v1/demo/stop', post({})),
+  demoPause: () => request<Meta>('/v1/demo/pause', post({})),
+  demoResume: () => request<Meta>('/v1/demo/resume', post({})),
+  /** 다음 정시로 */
+  demoStep: () => request<Meta>('/v1/demo/step', post({})),
+  /** 앞으로 올 데모 알림과 몇 초 뒤인지(폰이 로컬 알림으로 미리 예약). 데모 예시 위치는 공개 좌표 */
+  demoSchedule: (gu: string, mode: TravelMode, pos?: { lat: number; lon: number } | null) =>
+    request<{ session: string; paused: boolean; items: ScheduledEvent[] }>('/v1/demo/schedule', post({ gu, mode, ...(pos ?? {}) })),
+  preview: (kind: PreviewKind, mode: TravelMode) => request<AppEvent>('/v1/notify/preview', post({ kind, mode })),
 };

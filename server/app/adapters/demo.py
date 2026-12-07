@@ -13,7 +13,8 @@ from .base import GU_LIST, KST, HeatWarning, HourlyForecast, OzoneForecast, Ozon
 
 
 class DemoClock:
-    """가상 시각. 시작 직후 hold 초 동안은 '전날 19:00', 그 뒤 당일 start_time부터 1시간 = real_seconds_per_hour 초로 흐른다."""
+    """가상 시각. 시작 직후 hold 초 동안은 '전날 19:00', 그 뒤 당일 start_time부터 1시간 = real_seconds_per_hour 초로 흐른다.
+    일시정지(pause)·다시 재생(resume)·다음 정시로(step) 지원(발표 중 조작)."""
 
     def __init__(self, cfg: dict):
         self.date = dt.date.fromisoformat(cfg["date"])
@@ -22,6 +23,7 @@ class DemoClock:
         self.sph = float(cfg["real_seconds_per_hour"])
         self.hold = float(cfg["prev_evening_hold_seconds"])
         self._t0: Optional[float] = None
+        self._paused: Optional[float] = None      # 멈춘 동안의 경과(초). None이면 흐르는 중
         self._lock = threading.Lock()
         self.session = "idle"
         self._mono = time.monotonic
@@ -30,45 +32,106 @@ class DemoClock:
     def running(self) -> bool:
         return self._t0 is not None
 
+    @property
+    def paused(self) -> bool:
+        return self.running and self._paused is not None
+
+    def _elapsed(self) -> float:
+        if self._paused is not None:
+            return self._paused
+        return self._mono() - self._t0
+
+    def _set_elapsed(self, e: float) -> None:
+        if self._paused is not None:
+            self._paused = e
+        else:
+            self._t0 = self._mono() - e
+
     def start_play(self, seconds_per_hour: Optional[float] = None) -> None:
         with self._lock:
             if seconds_per_hour:
                 self.sph = float(seconds_per_hour)
             self._t0 = self._mono()
+            self._paused = None
             self.session = uuid.uuid4().hex[:8]
+
+    def _hours_to(self, hhmm: str) -> float:
+        target = dt.datetime.combine(self.date, dt.time.fromisoformat(hhmm), KST)
+        start = dt.datetime.combine(self.date, self.start, KST)
+        return max(0.0, (target - start).total_seconds() / 3600)
 
     def seek(self, hhmm: str) -> None:
         """재생 중 가상 시각을 당일 hh:mm으로 옮긴다(발표 중 건너뛰기). 재생 중이 아니면 먼저 시작한다."""
-        target = dt.datetime.combine(self.date, dt.time.fromisoformat(hhmm), KST)
-        start = dt.datetime.combine(self.date, self.start, KST)
-        hours = max(0.0, (target - start).total_seconds() / 3600)
+        hours = self._hours_to(hhmm)
         with self._lock:
             if self._t0 is None:
                 self.session = uuid.uuid4().hex[:8]
-            self._t0 = self._mono() - self.hold - hours * self.sph
+                self._t0 = self._mono()
+            self._set_elapsed(self.hold + hours * self.sph)
+
+    def pause(self) -> None:
+        with self._lock:
+            if self._t0 is not None and self._paused is None:
+                self._paused = self._mono() - self._t0
+
+    def resume(self) -> None:
+        with self._lock:
+            if self._t0 is not None and self._paused is not None:
+                self._t0 = self._mono() - self._paused
+                self._paused = None
+
+    def step(self) -> None:
+        """다음 정시로(전날 저녁이면 당일 시작 시각으로). 끝 시각을 넘지 않는다."""
+        with self._lock:
+            if self._t0 is None:
+                return
+            e = self._elapsed()
+            if e < self.hold:
+                self._set_elapsed(self.hold)
+                return
+            now = self._now_from(e)
+            nxt = (now + dt.timedelta(hours=1)).replace(minute=0, second=0, microsecond=0)
+            end = dt.datetime.combine(self.date, self.end, KST)
+            nxt = min(nxt, end)
+            start = dt.datetime.combine(self.date, self.start, KST)
+            self._set_elapsed(self.hold + (nxt - start).total_seconds() / 3600 * self.sph + 0.01)
 
     def stop(self) -> None:
         with self._lock:
             self._t0 = None
+            self._paused = None
             self.session = "idle"
 
     def phase(self) -> str:
         if not self.running:
             return "idle"
-        e = self._mono() - self._t0
-        if e < self.hold:
+        if self._elapsed() < self.hold:
             return "prev_evening"
         return "ended" if self.now() >= dt.datetime.combine(self.date, self.end, KST) else "playing"
 
-    def now(self) -> dt.datetime:
+    def _now_from(self, e: float) -> dt.datetime:
         start = dt.datetime.combine(self.date, self.start, KST)
-        if not self.running:
-            return start
-        e = self._mono() - self._t0
         if e < self.hold:
             return dt.datetime.combine(self.date - dt.timedelta(days=1), dt.time(19, 0), KST)
         t = start + dt.timedelta(hours=(e - self.hold) / self.sph)
         return min(t, dt.datetime.combine(self.date, self.end, KST))
+
+    def now(self) -> dt.datetime:
+        if not self.running:
+            return dt.datetime.combine(self.date, self.start, KST)
+        return self._now_from(self._elapsed())
+
+    def seconds_until(self, t: dt.datetime) -> Optional[float]:
+        """가상 시각 t까지 실제 몇 초 남았는지(멈춰 있으면 None). 지난 시각이면 음수."""
+        if not self.running or self._paused is not None:
+            return None
+        e = self._elapsed()
+        prev19 = dt.datetime.combine(self.date - dt.timedelta(days=1), dt.time(19, 0), KST)
+        if t <= prev19:
+            return -e
+        start = dt.datetime.combine(self.date, self.start, KST)
+        target_e = self.hold + max(0.0, (t - start).total_seconds() / 3600) * self.sph
+        return target_e - e
 
 
 class DemoBundle:

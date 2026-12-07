@@ -12,10 +12,11 @@ import { router } from 'expo-router';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { api } from '../api/endpoints';
-import type { AppEvent, Meta } from '../api/types';
+import type { AppEvent, Meta, PreviewKind } from '../api/types';
 import { takeNew } from '../logic/events';
-import { lastPosition } from './location';
-import { notificationPermission, pushToken, setupNotifications, showLocal, supported } from './notifications';
+import { demoPosition, lastPosition, setDemoPosition } from './location';
+import { cancelScheduled, notificationPermission, pushToken, scheduleLocal, setupNotifications, showLocal, supported } from './notifications';
+import { usePlace } from './place';
 import { useSettings } from './settings';
 
 type Perm = 'granted' | 'denied' | 'undetermined';
@@ -32,27 +33,44 @@ type LiveCtx = {
   notifPerm: Perm;
   refreshNotifPerm: () => Promise<void>;
   remotePush: boolean;       // 원격 푸시 토큰을 받았는지(앱이 꺼져 있어도 알림 가능)
+  pauseDemo: () => Promise<void>;
+  resumeDemo: () => Promise<void>;
+  stepDemo: () => Promise<void>;
+  restartDemo: () => Promise<void>;
+  previewNotify: (kind: PreviewKind) => Promise<void>;
 };
 
 const Ctx = createContext<LiveCtx>({
   meta: null, online: true, tick: 0, banner: null, dismissBanner: () => {},
   startDemo: async () => {}, stopDemo: async () => {}, refreshMeta: async () => {}, reRegister: () => {},
   notifPerm: 'undetermined', refreshNotifPerm: async () => {}, remotePush: false,
+  pauseDemo: async () => {}, resumeDemo: async () => {}, stepDemo: async () => {}, restartDemo: async () => {}, previewNotify: async () => {},
 });
 
 const SEEN_KEY = 'seen.v1';
 const META_KEY = 'meta.v1';
 const HANDLED_KEY = 'handledResponse.v1';
 
-/** 알림을 눌렀을 때 갈 곳(탭 1번): 발령 → 쉼터, 예보 → 홈 '내일' 강조, 해제 → 홈 */
-export function routeForNotification(kind: unknown) {
-  if (kind === 'issue') router.push({ pathname: '/shelters', params: { from: 'alert' } });
-  else if (kind === 'forecast') router.push({ pathname: '/', params: { focus: 'tomorrow' } });
+/** 알림 data에 넣는 것: 종류·이벤트 id·가까운 쉼터(공개 시설 정보: 번호·이름·좌표) */
+export function notifData(e: AppEvent): Record<string, unknown> {
+  const n = e.nearest;
+  return { kind: e.kind, eventId: e.id, gu: e.gu, ...(n?.id != null ? { sid: n.id, sname: n.name, slat: n.lat, slon: n.lon } : {}) };
+}
+
+/** 알림을 눌렀을 때 갈 곳(탭 1번): 발령 → 홈(그 쉼터가 강조된 지도 카드), 예보 → 홈 '내일' 강조, 해제 → 홈 */
+export function routeForNotification(kind: unknown, data?: Record<string, unknown> | null) {
+  if (kind === 'issue') {
+    const d = data ?? {};
+    router.push({ pathname: '/', params: { focus: 'shelter', ...(d.sid != null ? { sid: String(d.sid), sname: String(d.sname ?? ''), slat: String(d.slat ?? ''), slon: String(d.slon ?? '') } : {}) } });
+  } else if (kind === 'forecast') router.push({ pathname: '/', params: { focus: 'tomorrow' } });
   else router.push('/');
 }
 
 export function LiveProvider({ children }: { children: React.ReactNode }) {
-  const { ready, s } = useSettings();
+  const { ready, s, update } = useSettings();
+  const place = usePlace();
+  const scheduled = useRef<{ ids: string[]; events: Set<string> }>({ ids: [], events: new Set() });
+  const [schedTick, setSchedTick] = useState(0);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [online, setOnline] = useState(true);
   const [tick, setTick] = useState(0);
@@ -83,7 +101,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     if (!supported) return () => sub.remove();
     const resp = Notifications.addNotificationResponseReceivedListener((r) => {
       AsyncStorage.setItem(HANDLED_KEY, r.notification.request.identifier).catch(() => {});
-      routeForNotification(r.notification.request.content.data?.kind);
+      routeForNotification(r.notification.request.content.data?.kind, r.notification.request.content.data as Record<string, unknown>);
     });
     const tok = Notifications.addPushTokenListener(() => {
       token.current = null;           // 다음 등록 때 새 토큰을 받아 다시 등록
@@ -144,7 +162,8 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       setTick((t) => t + 1);
       if (!s.gu || !active.current || seen.current == null) return;
       try {
-        const pos = s.shareLocation ? lastPosition() : null;
+        // 데모 예시 위치는 공개 좌표라 위치 공유를 끈 상태에서도 보낸다(알림에 쉼터 문장)
+        const pos = demoPosition() ?? (s.shareLocation ? lastPosition() : null);
         const r = await api.events(s.gu, s.workGu ?? s.lastGpsGu ?? s.gu, s.deviceId, s.travelMode, pos);
         const { fresh, seen: next } = takeNew(r.items, seen.current);
         seen.current = next;
@@ -159,7 +178,8 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
         if (last) {
           setBanner(last);
           // 데모이거나 원격 푸시 토큰이 없으면 로컬 알림으로 보여 준다(데모 중 서버는 원격 푸시를 보내지 않음)
-          if (demoRunning || !token.current) for (const e of wanted) await showLocal(e.title, e.body, { kind: e.kind, eventId: e.id });
+          // 데모 알림을 미리 예약해 두었으면(폰) 그 알림이 이미 떴으니 다시 띄우지 않는다
+          if (demoRunning || !token.current) for (const e of wanted) if (!scheduled.current.events.has(e.id)) await showLocal(e.title, e.body, notifData(e));
         }
       } catch {}
     };
@@ -170,6 +190,70 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       clearInterval(id);
     };
   }, [ready, s.gu, s.workGu, s.lastGpsGu, s.deviceId, s.alerts, s.forecast, s.shareLocation, s.travelMode, interval, demoRunning, refreshMeta]);
+
+  // 데모: GPS 대신 시나리오 예시 위치, 보이는 구도 시나리오 구로. 데모가 끝나면 GPS로 돌아간다
+  const scen = meta?.demo?.running ? meta.demo.scenario ?? null : null;
+  const scenPlace = scen?.place ?? null;
+  const beforeDemo = useRef<{ gu: string | null; guSource: typeof s.guSource } | null>(null);
+  useEffect(() => {
+    const cur = demoPosition();
+    const next = scenPlace ? { lat: scenPlace.lat, lon: scenPlace.lon } : null;
+    if (cur?.lat === next?.lat && cur?.lon === next?.lon) return;
+    setDemoPosition(next);
+    if (next && scen?.gu) {
+      if (!beforeDemo.current) beforeDemo.current = { gu: s.gu, guSource: s.guSource };
+      update({ gu: scen.gu, guSource: 'gps' });
+    } else if (!next && beforeDemo.current) {
+      update(beforeDemo.current);       // 데모가 끝나면 원래 고른 구로
+      beforeDemo.current = null;
+    }
+    // GPS 위치 확인이 진행 중이면 그 결과를 기다린 뒤 한 번 더(데모 위치로 덮어쓰기)
+    place.refresh({ ask: false, force: true }).then(() => place.refresh({ ask: false, force: true }));
+  }, [scenPlace?.lat, scenPlace?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 데모(폰): 하루 알림을 로컬 알림으로 미리 예약해 앱이 백그라운드여도 뜨게. 멈추면 취소, 다음 시각·처음부터면 다시 예약
+  const demoSession = meta?.demo?.running ? meta.demo.session : null;
+  const demoPaused = !!meta?.demo?.paused;
+  useEffect(() => {
+    if (!supported || !ready) return;
+    let alive = true;
+    (async () => {
+      const old = scheduled.current.ids;
+      scheduled.current = { ids: [], events: scheduled.current.events };
+      await cancelScheduled(old);
+      if (!demoSession || demoPaused || !s.gu || !s.alerts) return;
+      try {
+        const r = await api.demoSchedule(s.gu, s.travelMode, demoPosition() ?? lastPosition());
+        if (!alive) return;
+        const ids: string[] = [];
+        for (const e of r.items) {
+          const id = await scheduleLocal(e.title, e.body, notifData(e), e.fire_in);
+          if (id) ids.push(id);
+          scheduled.current.events.add(e.id);
+        }
+        scheduled.current.ids = ids;
+      } catch {}
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [ready, demoSession, demoPaused, s.gu, s.alerts, s.travelMode, schedTick]);
+
+  const demoAction = useCallback(async (fn: () => Promise<Meta>) => {
+    try {
+      setMeta(await fn());
+      setSchedTick((t) => t + 1);
+      setTick((t) => t + 1);
+    } catch {
+      refreshMeta();
+    }
+  }, [refreshMeta]);
+
+  const previewNotify = useCallback(async (kind: PreviewKind) => {
+    const e = await api.preview(kind, s.travelMode);
+    setBanner(e);
+    await showLocal(e.title, e.body, notifData(e));
+  }, [s.travelMode]);
 
   const startDemo = useCallback(async (date?: string | null) => {
     try {
@@ -192,8 +276,10 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo(
     () => ({ meta, online, tick, banner, dismissBanner: () => setBanner(null), startDemo, stopDemo, refreshMeta,
-      reRegister: () => setRegTick((t) => t + 1), notifPerm, refreshNotifPerm, remotePush }),
-    [meta, online, tick, banner, startDemo, stopDemo, refreshMeta, notifPerm, refreshNotifPerm, remotePush],
+      reRegister: () => setRegTick((t) => t + 1), notifPerm, refreshNotifPerm, remotePush,
+      pauseDemo: () => demoAction(api.demoPause), resumeDemo: () => demoAction(api.demoResume), stepDemo: () => demoAction(api.demoStep),
+      restartDemo: () => demoAction(() => api.demoStart(s.demoSecondsPerHour, meta?.demo?.date ?? s.demoDate)), previewNotify }),
+    [meta, online, tick, banner, startDemo, stopDemo, refreshMeta, notifPerm, refreshNotifPerm, remotePush, demoAction, previewNotify, s.demoSecondsPerHour, s.demoDate],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -207,7 +293,7 @@ export function useColdStartNotification() {
     AsyncStorage.getItem(HANDLED_KEY).then((h) => {
       if (h === id) return;
       AsyncStorage.setItem(HANDLED_KEY, id).catch(() => {});
-      setTimeout(() => routeForNotification(last.notification.request.content.data?.kind), 0);
+      setTimeout(() => routeForNotification(last.notification.request.content.data?.kind, last.notification.request.content.data as Record<string, unknown>), 0);
     });
   }, [last]);
 }

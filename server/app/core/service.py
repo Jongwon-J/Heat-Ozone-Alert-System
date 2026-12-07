@@ -29,6 +29,7 @@ class Service:
             dates = s.demo.get("dates") or [{"date": s.demo["date"], "title": ""}]
             self.demo_dates = [d["date"] for d in dates]
             self.demo_titles = {d["date"]: d.get("title", "") for d in dates}
+            self.scenarios = {d["date"]: d for d in dates}       # 시나리오(A·B): 구·예시 위치·전날 예시 알림
             self.clock = D.DemoClock(s.demo)
             self.use_demo_date(s.demo["date"])
         else:
@@ -108,10 +109,10 @@ class Service:
         demo = None
         if self.s.is_demo:
             d = str(self.bundle.date)
-            demo = {"date": d, "running": self.clock.running, "phase": self.clock.phase(),
+            demo = {"date": d, "running": self.clock.running, "paused": self.clock.paused, "phase": self.clock.phase(),
                     "session": self.clock.session, "seconds_per_hour": self.clock.sph,
-                    "label": f"과거 자료 재생 · {d}",
-                    "dates": [{"date": x, "title": self.demo_titles.get(x, "")} for x in self.demo_dates]}
+                    "label": f"과거 자료 재생 · {d}", "scenario": self.scenarios.get(d),
+                    "dates": [{"title": self.demo_titles.get(x, "")} | self.scenarios.get(x, {}) | {"date": x} for x in self.demo_dates]}
         return {"mode": "demo" if self.s.is_demo else "live", "now": self.now().isoformat(), "demo": demo,
                 "travel": self.s.travel, "rules": {k: self.rules[k] for k in ("ozone_ppm", "work_hours", "max_alerts_per_day")},
                 "notes": [messages.DEMO_NOTE if self.s.is_demo else messages.PROVISIONAL_NOTE]}
@@ -213,23 +214,11 @@ class Service:
         return (now.hour, now.minute) >= (hh, mm)
 
     # ---------- 이벤트(발령·해제·마감·전날 알림) ----------
-    def events(self, gu: str, nearest: Optional[dict] = None, forecast_gu: Optional[str] = None) -> list[dict]:
-        now = self.now()
-        out: list[dict] = []
-        if self.s.is_demo and not self.clock.running:
-            return out
-        is_prev_evening = self.s.is_demo and now.date() == self.bundle.date - dt.timedelta(days=1)
-        if (is_prev_evening or not self.s.is_demo) and self._forecast_due(now):
-            r = self.tomorrow()
-            if r["status"] == "possible":
-                t, b = messages.forecast_text(r, forecast_gu or gu, tuple(self.rules["work_hours"]))
-                out.append({"id": f"{self.session}:fc:{r['for_date']}", "kind": "forecast", "gu": forecast_gu or gu,
-                            "title": t, "body": b, "at": now.isoformat(), "forecast": r})
-        warning = self._warning(now)
-        series = self._series(gu, now)
-        now_label = now.hour if now.date() == series.date else None
-        wt = self._warn_timeline(series.date, now)
-        for e in alerts.scan(gu, series.date, series.labels, lambda h: wt(h)[0], self.rules, self.session, now_label):
+    def _alert_items(self, gu: str, date: dt.date, labels: dict, nearest: Optional[dict], now: dt.datetime,
+                     now_label: Optional[int], warning) -> list[dict]:
+        wt = self._warn_timeline(date, now)
+        out = []
+        for e in alerts.scan(gu, date, labels, lambda h: wt(h)[0], self.rules, self.session, now_label):
             lvl = wt(e.label)[1] or wt(e.label - 1)[1] or warning.level      # 해제 시각엔 특보가 없으니 직전 종류
             t, b = messages.alert_text(e.kind, gu, e.state, nearest if e.kind == "issue" else None, ppm=e.o3,
                                        warning_known=warning.known, warning_level=lvl, label=e.label,
@@ -237,6 +226,109 @@ class Service:
             out.append(e.dict() | {"title": t, "body": b, "at": f"{e.date}T{e.label:02d}:00",
                                    "nearest": nearest if e.kind == "issue" else None})
         return out
+
+    def _forecast_item(self, gu: str, forecast_gu: Optional[str], now: dt.datetime) -> Optional[dict]:
+        r = self.tomorrow()
+        example = False
+        if r["status"] != "possible":
+            # 데모 B: 체감 33℃ 이상이라 규칙상 19시 알림이 없지만, 발표에서 한 번 보여 주려고 '예시'로 띄운다
+            sc = self.scenarios.get(str(self.bundle.date), {}) if self.s.is_demo else {}
+            if not (sc.get("prev_evening_example") and r.get("ozone_grade") in self.rules["forecast_ozone_grades"]):
+                return None
+            example = True
+        t, b = messages.forecast_text(r, forecast_gu or gu, tuple(self.rules["work_hours"]))
+        if example:
+            b += " (예시 알림)"
+        return {"id": f"{self.session}:fc:{r['for_date']}", "kind": "forecast", "gu": forecast_gu or gu,
+                "title": t, "body": b, "at": now.isoformat(), "forecast": r, "example": example}
+
+    def events(self, gu: str, nearest: Optional[dict] = None, forecast_gu: Optional[str] = None) -> list[dict]:
+        now = self.now()
+        out: list[dict] = []
+        if self.s.is_demo and not self.clock.running:
+            return out
+        is_prev_evening = self.s.is_demo and now.date() == self.bundle.date - dt.timedelta(days=1)
+        if (is_prev_evening or not self.s.is_demo) and self._forecast_due(now):
+            fc = self._forecast_item(gu, forecast_gu, now)
+            if fc:
+                out.append(fc)
+        warning = self._warning(now)
+        series = self._series(gu, now)
+        now_label = now.hour if now.date() == series.date else None
+        out += self._alert_items(gu, series.date, series.labels, nearest, now, now_label, warning)
+        return out
+
+    # ---------- 데모: 하루 알림 일정(폰이 미리 예약해 백그라운드에서도 뜨게) ----------
+    def demo_schedule(self, gu: str, cell: Optional[int] = None, mode: str = "walk") -> list[dict]:
+        """이번 재생에서 앞으로 올 알림과 실제 몇 초 뒤인지. 멈춰 있거나 재생 중이 아니면 빈 목록."""
+        if not self.s.is_demo or not self.clock.running or self.clock.paused:
+            return []
+        now = self.now()
+        d = self.bundle.b["ozone"].get(gu)
+        if not d:
+            return []
+        labels = {int(h): v for h, v in d["o3"].items()}
+        warning = self.wrn.at_hour(self.bundle.date, 12)
+        out = []
+        for it in self._alert_items(gu, self.bundle.date, labels, None, now, None, warning):
+            when = dt.datetime.combine(self.bundle.date, dt.time(0), D.KST) + dt.timedelta(hours=it["label"])
+            sec = self.clock.seconds_until(when)
+            if sec is None or sec <= 0:
+                continue
+            if it["kind"] == "issue" and cell is not None:      # 쉼터는 알림이 뜰 시각에 연 곳으로
+                near = self.shelters.first_indoor(cell, mode, when)
+                if near:
+                    t, b = messages.alert_text("issue", gu, it["state"], near, ppm=it["o3"], warning_level=self._level_at(it["label"]),
+                                               label=it["label"], prev=it["prev"], feels=self._feels_at(it["label"], now))
+                    it = it | {"title": t, "body": b, "nearest": near}
+            out.append(it | {"fire_in": round(sec, 1)})
+        return out
+
+    def _level_at(self, label: int) -> Optional[str]:
+        return self.wrn.at_hour(self.bundle.date, label).level or self.wrn.at_hour(self.bundle.date, label - 1).level
+
+    # ---------- 알림 미리보기(숨은 메뉴) ----------
+    PREVIEW = {   # 종류 → (시나리오 날짜, 구, 라벨, 상태, 이전 상태, 특보 확인 여부). 숫자는 그 날 확정자료에서 읽는다
+        "ozone": ("2024-06-14", "강서구", None, "blind", None, False),
+        "blind": ("2024-06-14", "강서구", None, "blind", None, True),
+        "heat": ("2025-07-28", "강남구", 11, "heat", None, True),
+        "compound": ("2025-07-28", "강남구", 13, "compound", "heat", True),
+        "release": ("2025-07-28", "강남구", 17, "heat", "compound", True),
+    }
+
+    def preview(self, kind: str, mode: str = "walk") -> dict:
+        """알림 미리보기 한 건(예시). 데모 A·B 날짜의 실제 측정값·체감온도·특보 종류를 쓴다."""
+        key = "2025-07-28" if kind == "forecast" else self.PREVIEW[kind][0]
+        b = D.DemoBundle(DATA_DIR, key)
+        sc = (self.s.demo.get("dates") and {x["date"]: x for x in self.s.demo["dates"]}.get(key)) or {}
+        place = sc.get("place")
+        near = None
+        if place:
+            cell = self.shelters.cell_id(place["lat"], place["lon"])
+            near = self.shelters.first_indoor(int(cell[1:]), mode, dt.datetime.combine(b.date, dt.time(14), D.KST)) if cell else None
+        wrn = D.DemoKmaWarning(b)
+        stamp = f"preview:{kind}:{int(time.time() * 1000)}"
+        if kind == "forecast":
+            f = b.b["forecast_for_date"]
+            gu = sc.get("gu", "강남구")
+            t, body = messages.forecast_text({}, gu, tuple(self.rules["work_hours"]))
+            return {"id": stamp, "kind": "forecast", "gu": gu, "title": t, "body": body + " (예시 알림)", "example": True,
+                    "at": f"{b.b['prev_date']}T19:00", "source": f"{b.b['prev_date']} 저녁 장면 · 오존 {f['ozone_grade']} 근사, 실제 예보 기록 아님"}
+        _, gu, label, state, prev, known = self.PREVIEW[kind]
+        o3 = b.b["ozone"][gu]["o3"]
+        if label is None:          # 근무시간 첫 고농도 라벨
+            label = min(int(h) for h, v in o3.items() if v is not None and v >= self.rules["ozone_ppm"] - 1e-9
+                        and self.rules["work_hours"][0] <= int(h) <= self.rules["work_hours"][1])
+        v = o3[str(label)]
+        w = b.b["weather"].get(str(label)) or {}
+        lvl = wrn.at_hour(b.date, label).level or wrn.at_hour(b.date, label - 1).level
+        k = "release" if kind == "release" else "issue"
+        t, body = messages.alert_text(k, gu, state, near if k == "issue" else None, ppm=v, warning_known=known,
+                                      warning_level=lvl, label=label, grade=ozone_grade_word(v), prev=prev,
+                                      feels=feels_like(w.get("ta"), w.get("rh")))
+        return {"id": stamp, "kind": k, "gu": gu, "state": state, "prev": prev, "label": label, "title": t, "body": body,
+                "nearest": near if k == "issue" else None, "example": True, "at": f"{b.date}T{label:02d}:00",
+                "source": f"{b.date} {gu} {label}시 측정값(확정자료)"}
 
     def filter_for_device(self, device_id: str, items: list[dict]) -> list[dict]:
         """앱이 직접 띄우는 알림(데모·Expo Go)에도 기기 기준 하루 2회를 적용.

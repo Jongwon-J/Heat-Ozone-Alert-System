@@ -12,6 +12,9 @@
   · 최고 체감온도 = 다음날 10~18시 ASOS 체감온도 최고값
 출력(git 제외): server/data/demo/<날짜>.json
 실행: /opt/anaconda3/envs/gate3-review/bin/python server/scripts/build_demo_bundle.py [--date 2024-06-14]
+데모 B(2025-07-28): 실제 특보 이력을 보도로 확인한 시각별 특보를 넣는다(재현 규칙 대신).
+  ... --date 2025-07-28 --warning "0:특보,16:경보" --warning-prev 특보 \
+      --warning-method "보도 확인: 27일 전국 대부분 폭염특보, 28일 16시 서울 폭염경보 확대(리뷰로그 Part 4)"
 """
 import argparse, json, os, sys
 import pandas as pd
@@ -38,6 +41,9 @@ def grade(v):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default="2024-06-14")
+    ap.add_argument("--warning", help="시각별 특보 '시:종류,…'(예: 0:특보,16:경보). 없으면 Gate 1 재현 규칙")
+    ap.add_argument("--warning-prev", help="전날 특보 종류(있으면 전날도 특보 중)")
+    ap.add_argument("--warning-method", default="")
     a = ap.parse_args()
     day = pd.Timestamp(a.date)
     prev = day - pd.Timedelta(days=1)
@@ -84,6 +90,10 @@ def main():
         },
         "sources": ["에어코리아 확정자료(도시대기 25곳)", "기상청 ASOS 서울(108) 시간자료"],
     }
+    if a.warning:
+        tl = [{"from": int(h), "level": lv} for h, lv in (x.split(":") for x in a.warning.split(","))]
+        bundle["heat_warning"] = {"value": True, "prev": bool(a.warning_prev), "prev_level": a.warning_prev,
+                                  "timeline": tl, "method": a.warning_method or "보도로 확인한 특보"}
     os.makedirs(OUTD, exist_ok=True)
     p = os.path.join(OUTD, f"{bundle['date']}.json")
     with open(p, "w", encoding="utf-8") as f:

@@ -387,3 +387,76 @@ def test_demo_warning_timeline():
 
 def test_stale_hours_rule():
     assert RULES["stale_hours"] == 2 and "heat" in RULES["alert_states"]
+
+
+# ---------- Part 4: 데모 시나리오 B·시계 조작·알림 미리보기 ----------
+HAS_B = HAS_DATA and (DATA_DIR / "demo" / "2025-07-28.json").exists()
+needs_b = pytest.mark.skipif(not HAS_B, reason="데모 B 묶음 없음(build_demo_bundle.py --date 2025-07-28 …)")
+
+
+def test_ozone_grade_matches_threshold():
+    # 0.0901~0.0909는 화면에 0.090으로 보이므로 '보통'(상태 판정 0.091 이상과 같은 경계)
+    assert ozone_grade_word(0.0901) == "보통" and ozone_grade_word(0.091) == "나쁨"
+    assert ozone_grade_word(0.1505) == "나쁨" and ozone_grade_word(0.151) == "매우나쁨"
+
+
+def _clock():
+    from app.adapters.demo import DemoClock
+    c = DemoClock({"date": "2025-07-28", "start_time": "09:30", "end_time": "19:30",
+                   "real_seconds_per_hour": 20, "prev_evening_hold_seconds": 6})
+    t = [1000.0]
+    c._mono = lambda: t[0]
+    return c, t
+
+
+def test_demo_clock_pause_step():
+    c, t = _clock()
+    c.start_play()
+    assert c.phase() == "prev_evening"
+    c.step()                                   # 전날 저녁 → 당일 시작
+    assert c.now().strftime("%H:%M") == "09:30"
+    c.step()                                   # 다음 정시
+    assert c.now().strftime("%H:%M") == "10:00"
+    c.pause()
+    t[0] += 100
+    assert c.now().strftime("%H:%M") == "10:00" and c.paused
+    assert c.seconds_until(c.now() + dt.timedelta(hours=1)) is None      # 멈춘 동안 예약 없음
+    c.resume()
+    t[0] += 20
+    assert c.now().strftime("%H:%M") == "11:00"
+    assert abs(c.seconds_until(c.now() + dt.timedelta(hours=2)) - 40) < 0.5
+    c.seek("19:00")
+    for _ in range(3):
+        c.step()
+    assert c.now().strftime("%H:%M") == "19:30"   # 끝 시각을 넘지 않음
+
+
+@needs_b
+def test_demo_b_schedule_and_flow(client):
+    client.post("/v1/demo/stop")
+    meta = client.post("/v1/demo/start", json={"date": "2025-07-28"}).json()
+    sc = meta["demo"]["scenario"]
+    assert sc["key"] == "B" and sc["gu"] == "강남구" and sc["place"]["lat"] == 37.4995
+    body = {"gu": "강남구", "lat": 37.4995, "lon": 127.0312}
+    items = client.post("/v1/demo/schedule", json=body).json()["items"]
+    got = [(x["label"], x["kind"], x["state"]) for x in items]
+    assert got == [(11, "issue", "heat"), (13, "issue", "compound"), (17, "release", "heat")]
+    assert all(x["fire_in"] > 0 for x in items) and "가까운 쉼터 도보" in items[0]["body"]
+    assert items[2]["body"].endswith("폭염경보는 계속돼요")
+    client.post("/v1/demo/pause")
+    assert client.post("/v1/demo/schedule", json=body).json()["items"] == []     # 멈추면 예약 없음
+    ev = client.post("/v1/events", json=body).json()["items"]
+    assert [x["kind"] for x in ev] == ["forecast"] and ev[0]["example"] is True  # 전날 저녁: 예시 예보
+    client.post("/v1/demo/start", json={"date": "2024-06-14"})     # 다른 테스트를 위해 기본 날짜로 되돌림
+    client.post("/v1/demo/stop")
+
+
+@needs_b
+@pytest.mark.parametrize("kind,title", [
+    ("ozone", "[쉼표] 강서구 오존 '나쁨' 0.100ppm"), ("blind", "[쉼표] 강서구 오존 '나쁨' (폭염특보 없음)"),
+    ("heat", "[쉼표] 강남구 폭염특보 발효 중"), ("compound", "[쉼표] 강남구 폭염특보·오존 나쁨"),
+    ("release", "[쉼표] 강남구 오존 '보통'으로 내려갔어요"), ("forecast", "[쉼표] 내일 강남구 오존 '나쁨' 예보"),
+])
+def test_notify_preview(client, kind, title):
+    r = client.post("/v1/notify/preview", json={"kind": kind}).json()
+    assert r["title"] == title and r["example"] is True and r["source"]

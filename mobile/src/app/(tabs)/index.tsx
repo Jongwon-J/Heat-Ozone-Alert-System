@@ -14,7 +14,7 @@ import { Icon, IconCircle } from '../../components/Icon';
 import { ErrorBox, StaleNote } from '../../components/Notice';
 import { Screen } from '../../components/Screen';
 import { Badge } from '../../components/Section';
-import { NearbyMap } from '../../components/NearbyMap';
+import { NearbyMap, type Highlight } from '../../components/NearbyMap';
 import { Txt } from '../../components/Txt';
 import { clockOf, isAlertState, STATE_ICON } from '../../logic/status';
 import { useCachedFetch } from '../../state/cache';
@@ -30,7 +30,8 @@ type Tm = ReturnType<typeof useCachedFetch<Tomorrow>>;
 export default function Home() {
   const { s } = useSettings();
   const { tick, meta } = useLive();
-  const { focus } = useLocalSearchParams<{ focus?: string }>();
+  const { focus, sid, sname, slat, slon } = useLocalSearchParams<{ focus?: string; sid?: string; sname?: string; slat?: string; slon?: string }>();
+  const [highlight, setHighlight] = useState<Highlight>(null);
   const demoRunning = !!meta?.demo?.running && meta.demo.phase !== 'ended';
   const st = useCachedFetch<StatusResponse>(s.gu ? `status:${s.gu}` : null, () => api.status(s.gu!), demoRunning ? tick : Math.floor(tick / 5));
   const tm = useCachedFetch<Tomorrow>('tomorrow', () => api.tomorrow(), demoRunning ? tick : Math.floor(tick / 30));
@@ -50,26 +51,36 @@ export default function Home() {
       setFocusT(true);
       router.setParams({ focus: undefined });
     }
-  }, [focus]);
+    // 발령 알림을 눌러 들어오면: 알림 속 쉼터를 지도 카드에서 강조
+    if (focus === 'shelter') {
+      setFocusT(false);
+      setHighlight(sid && slat && slon ? { id: Number(sid), name: sname ?? '', lat: Number(slat), lon: Number(slon) } : null);
+      router.setParams({ focus: undefined, sid: undefined, sname: undefined, slat: undefined, slon: undefined });
+    }
+  }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (alert) setFocusT(false);
   }, [alert]);
   return (
     <>
-      <HomeBody st={st} tm={tm} item={item} picker={picker} setPicker={setPicker} focusTomorrow={focusT}
+      <HomeBody st={st} tm={tm} item={item} picker={picker} setPicker={setPicker} focusTomorrow={focusT} highlight={highlight}
         prevEvening={meta?.demo?.running === true && meta.demo.phase === 'prev_evening'} />
     </>
   );
 }
 
-function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening }: {
+function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening, highlight }: {
   st: St; tm: Tm; item: GuStatus | undefined; picker: boolean; setPicker: (v: boolean) => void; focusTomorrow: boolean; prevEvening: boolean;
+  highlight: Highlight;
 }) {
   const onPickGu = () => setPicker(true);
   const place = usePlace();
   const { c, s: pal } = useTheme();
   const { s } = useSettings();
-  const { notifPerm } = useLive();
+  const { notifPerm, meta } = useLive();
+  // 데모: 가상 시각의 '시'가 바뀌면 쉼터 열림·닫힘을 다시 받는다
+  const demoHour = meta?.demo?.running ? meta.now.slice(0, 13) : '';
+  const example = !!meta?.demo?.running && !!meta.demo.scenario?.prev_evening_example;
   const data = st.data;
   const state = item?.state ?? 'unknown';
   const tone = pal[state];
@@ -95,7 +106,7 @@ function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening 
     return () => {
       alive = false;
     };
-  }, [pos?.lat, pos?.lon, place.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pos?.lat, pos?.lon, place.status, demoHour]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const bar = <PlaceBar open={picker} onOpenChange={setPicker} right={data && !prevEvening ? <Txt tone="sub">{`${clockOf(data.as_of)} 갱신`}</Txt> : null} />;
   // 서울 밖이거나 위치를 못 써서 구가 없을 때만 구 고르기를 띄운다(수십 km 직선거리는 보여 주지 않음)
@@ -122,7 +133,10 @@ function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening 
   const fcTone = fc?.status === 'possible' ? pal.blind : fc?.status === 'heat_possible' ? pal.heat : null;
   const forecastCard = (
     <Card style={[{ gap: space.sm }, (focusTomorrow || prevEvening) && { borderWidth: stroke.focus, borderColor: c.accent }]}>
-      <Txt v="label" tone="sub" accessibilityRole="header">{prevEvening ? '어제 저녁 7시 · 내일 예보' : fc?.label ?? '내일 예보'}</Txt>
+      <View style={styles.fcHead}>
+        <Txt v="label" tone="sub" accessibilityRole="header">{prevEvening ? '어제 저녁 7시 · 내일 예보' : fc?.label ?? '내일 예보'}</Txt>
+        {prevEvening && example ? <Badge label="예시" color={c.textSub} bg={c.surface} /> : null}
+      </View>
       {fc ? (
         <View style={styles.fcRow}>
           <IconCircle name={fcWarn ? 'TriangleAlert' : fc.status === 'no_forecast' || fc.status === 'weather_missing' ? 'CircleHelp' : 'CircleCheck'}
@@ -189,7 +203,7 @@ function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening 
         </Card>
       ) : null}
 
-      {!prevEvening && item && data ? <NearbyMap pos={pos} items={near.items} status={near.status} onAsk={() => place.refresh({ ask: true })} /> : null}
+      {!prevEvening && item && data ? <NearbyMap pos={pos} items={near.items} status={near.status} highlight={highlight} onAsk={() => place.refresh({ ask: true })} /> : null}
 
       {!prevEvening && !focusTomorrow ? forecastCard : null}
 
@@ -240,6 +254,7 @@ const styles = StyleSheet.create({
   vline: { width: stroke.divider, marginVertical: space.xs },
   numRow: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },
   fcRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  fcHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   detailBtn: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: touch, alignSelf: 'flex-start' },
   permLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });
