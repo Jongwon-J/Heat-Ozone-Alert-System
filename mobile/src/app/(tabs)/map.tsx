@@ -21,7 +21,7 @@ import { SvgGuMap } from '../../components/SvgGuMap';
 import { Toggle } from '../../components/Toggle';
 import { Txt } from '../../components/Txt';
 import type { LatLon, MapData } from '../../logic/mapHtml';
-import { LEGEND, layerKey, measuredCaption, type Layer } from '../../logic/mapLayer';
+import { isDanger, layerKey, legendFor, measuredCaption, polyStyle, type Layer } from '../../logic/mapLayer';
 import { STATE_ICON } from '../../logic/status';
 import { distanceText, hoursText, shelterName } from '../../logic/travel';
 import { useCachedFetch } from '../../state/cache';
@@ -29,7 +29,7 @@ import { useLive } from '../../state/live';
 import { usePlace } from '../../state/place';
 import { openRoute } from '../../state/route';
 import { useSettings } from '../../state/settings';
-import { mapFill, mapFillOpacity, radii, shadow, space, useTheme } from '../../theme';
+import { mapFillOpacity, radii, shadow, space, useTheme } from '../../theme';
 
 type Gu = { gu: string; rings: LatLon[][]; c: LatLon; bbox: number[] };
 const GUS = guLL.items as unknown as Gu[];
@@ -57,6 +57,7 @@ export default function MapScreen() {
   const st = useCachedFetch<StatusResponse>('status:all', () => api.status(), demoRunning ? tick : Math.floor(tick / 5));
   const byGu = useMemo(() => Object.fromEntries((st.data?.items ?? []).map((i) => [i.gu, i])) as Record<string, GuStatus>, [st.data]);
   const warn = !!st.data?.heat_warning.active;
+  const warnKnown = st.data?.heat_warning.known !== false;
   const caption = st.data ? measuredCaption(st.data.items, st.data.as_of.slice(0, 10)) : null;
   const me = place.status === 'ok' && place.pos ? ([place.pos.lat, place.pos.lon] as LatLon) : null;
 
@@ -102,15 +103,15 @@ export default function MapScreen() {
         : pin ? (me ? [me, [pin.lat, pin.lon]] : [[pin.lat - 0.003, pin.lon - 0.004], [pin.lat + 0.003, pin.lon + 0.004]])
           : g ? [[g.bbox[0], g.bbox[1]], [g.bbox[2], g.bbox[3]]] : SEOUL_FIT,
       polys: GUS.map((x) => {
-        const k = layerKey(byGu[x.gu], layer, warn);
-        return { gu: x.gu, rings: x.rings, c: x.c, fill: mapFill[k], icon: k, iconColor: pal[k].fg, selected: x.gu === sel };
+        const k = layerKey(byGu[x.gu], layer, warn, warnKnown);
+        return { gu: x.gu, rings: x.rings, c: x.c, ...polyStyle(k), iconColor: pal[k].fg, selected: x.gu === sel };
       }).filter(() => !pin),      // 경로를 볼 때는 구 색을 빼서 길과 지도 글자가 잘 보이게
       pins: shelters.map((x) => ({ id: x.id, lat: x.lat, lon: x.lon, closed: x.open_now === false, selected: pin?.id === x.id,
         hi: pin?.id === x.id, label: pin?.id === x.id ? shelterName(x.name) : undefined })),
-      pad: sel ? [24, 24, sheetH + 24, 24] : [24, 16, 96, 16],
-      me, route: line, interactive: true, accent: c.accent, polyOpacity: sel ? mapFillOpacity - 0.2 : mapFillOpacity,
+      pad: sel ? [24, 24, sheetH + 24, 24] : [20, 16, 20, 16],
+      me, route: line, interactive: true, accent: c.accent, polyOpacity: sel ? mapFillOpacity - 0.15 : mapFillOpacity,
     };
-  }, [sel, pin, route, shelters, byGu, layer, warn, sheetH, me?.[0], me?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sel, pin, route, shelters, byGu, layer, warn, warnKnown, sheetH, me?.[0], me?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cur = sel ? byGu[sel] : undefined;
   // 시트 목록: 내 위치가 있으면 가까운 순(직선, 목록 순서용), 없으면 지금 열린 곳부터
@@ -120,7 +121,7 @@ export default function MapScreen() {
     const d = (x: Shelter) => (x.lat - me[0]) ** 2 + ((x.lon - me[1]) * k) ** 2;
     return [...shelters].sort((a, b) => d(a) - d(b));
   }, [shelters, me?.[0], me?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
-  const alerts = (st.data?.items ?? []).filter((i) => i.state === 'blind' || i.state === 'compound').map((i) => i.gu);
+  const alerts = (st.data?.items ?? []).filter((i) => isDanger(layerKey(i, layer, warn, warnKnown))).map((i) => i.gu);
   const toggle = (
     <Segmented label="지도에 보여 줄 것" value={layer} onChange={setLayer}
       items={[{ key: 'overlap', label: '전체' }, { key: 'ozone', label: '오존' }, { key: 'heat', label: '폭염' }]} />
@@ -139,8 +140,8 @@ export default function MapScreen() {
             <Button small icon="Building2" label={`${cur.gu} 쉼터 목록`} onPress={() => router.push({ pathname: '/shelters', params: { gu: cur.gu } })} />
           </>
         ) : <Txt tone="sub">구를 누르면 그 구 상태가 나와요</Txt>}
-        <SvgGuMap byGu={byGu} layer={layer} warn={warn} sel={sel} onPick={setSel} />
-        <Legend />
+        <SvgGuMap byGu={byGu} layer={layer} warn={warn} warnKnown={warnKnown} sel={sel} onPick={setSel} />
+        <Legend layer={layer} />
       </Screen>
     );
   }
@@ -159,7 +160,6 @@ export default function MapScreen() {
             }
             if (m.type === 'pin') pickPin(m.id);
           }} />
-        {!sel ? <View style={styles.legendBox} pointerEvents="none"><Legend compact /></View> : null}
         {sel && st.data ? (
           <View style={[styles.sheet, { backgroundColor: c.card }, shadow]} onLayout={(e) => setSheetH(Math.round(e.nativeEvent.layout.height))}>
             {pin ? (
@@ -184,22 +184,31 @@ export default function MapScreen() {
           </View>
         ) : null}
       </View>
+      {/* 범례는 지도 카드 밖 아래(지도 아래쪽을 가리지 않게). 좁으면 두 줄로 접힘 */}
+      <Legend layer={layer} />
     </Screen>
   );
 }
 
-function Legend({ compact }: { compact?: boolean }) {
+function Legend({ layer }: { layer: Layer }) {
   const { c, s: pal } = useTheme();
   return (
-    <View style={[styles.legend, compact && { backgroundColor: c.card, borderRadius: radii.control, padding: space.sm, ...shadow }]}>
-      {LEGEND.map((l) => (
-        <View key={l.k} style={[styles.legItem, compact && { width: 'auto' }]}>
-          <View style={[styles.swatch, { backgroundColor: mapFill[l.k] }]}>
-            <Icon name={STATE_ICON[l.k]} color="#FFFFFF" size={12} strokeWidth={2.4} />
+    <View style={styles.legend} accessibilityRole="text" accessibilityLabel={`범례: ${legendFor(layer).map((l) => l.t).join(', ')}`}>
+      {legendFor(layer).map((l) => {
+        const ps = polyStyle(l.k);
+        return (
+          <View key={l.k} style={styles.legItem}>
+            {ps.fill ? (
+              <View style={[styles.swatch, { backgroundColor: ps.fill }]}>
+                <Icon name={STATE_ICON[l.k]} color="#FFFFFF" size={12} strokeWidth={2.4} />
+              </View>
+            ) : (
+              <View style={[styles.swatch, { backgroundColor: c.card, borderWidth: 1.5, borderColor: ps.stroke, borderStyle: ps.dashed ? 'dashed' : 'solid' }]} />
+            )}
+            <Txt v="caption" style={{ color: l.k === 'safe' || l.k === 'unknown' ? c.textSub : pal[l.k].fg }}>{l.t}</Txt>
           </View>
-          <Txt v="caption" color={compact ? c.text : undefined} style={{ color: compact ? c.text : pal[l.k].fg }}>{l.t}</Txt>
-        </View>
-      ))}
+        );
+      })}
     </View>
   );
 }
@@ -266,10 +275,9 @@ function PinSheet({ it, route, hasPos, onBack, onMode, onOpen }: {
 }
 
 const styles = StyleSheet.create({
-  mapWrap: { flex: 1, borderRadius: radii.card, overflow: 'hidden', minHeight: 360, marginBottom: -space.xl },
-  legendBox: { position: 'absolute', left: space.sm, bottom: space.sm, right: space.sm },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.xs, columnGap: space.md },
-  legItem: { width: '46%', flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  mapWrap: { flex: 1, borderRadius: radii.card, overflow: 'hidden', minHeight: 360 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.xs, columnGap: space.md, marginTop: -space.sm, marginBottom: -space.lg },
+  legItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 22 },
   swatch: { width: 18, height: 18, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
   sheet: { position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, borderRadius: radii.card, padding: space.lg, gap: space.xs },
   sumHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },

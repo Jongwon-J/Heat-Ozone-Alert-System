@@ -5,7 +5,11 @@
 import type { StateKey } from '../theme/colors';
 
 export type LatLon = [number, number];
-export type MapPoly = { gu: string; rings: LatLon[][]; c: LatLon; fill: string; icon: StateKey; iconColor: string; selected?: boolean };
+/** fill이 null이면 채우지 않고 선만(안전·정보 없음). icon이 null이면 아이콘 없음(위험한 구만 아이콘). */
+export type MapPoly = {
+  gu: string; rings: LatLon[][]; c: LatLon; fill: string | null; stroke: string; strokeWeight: number; dashed?: boolean;
+  icon: StateKey | null; iconColor: string; selected?: boolean;
+};
 export type MapPin = { id: number; lat: number; lon: number; label?: string; hi?: boolean; closed?: boolean; selected?: boolean; z?: number };
 export type MapData = {
   viewKey: string;                       // 바뀔 때만 화면 위치를 다시 맞춘다(핀만 바뀔 때는 그대로)
@@ -53,7 +57,7 @@ html,body,#m{margin:0;padding:0;width:100%;height:100%;background:#EDF1F6;font-f
 .tag:after{content:'';position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:#1F5FD6}
 .tag.sel{background:#141A24}.tag.sel:after{border-top-color:#141A24}
 .tag.min{font-size:0;padding:0;width:12px;height:12px}
-.ic{width:24px;height:24px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(20,26,36,.25);cursor:pointer}
+.ic{width:30px;height:30px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(20,26,36,.3);cursor:pointer;box-sizing:border-box;border:2.5px solid currentColor}
 .note{padding:4px 8px;border-radius:8px;background:#fff;color:#556170;font-size:12px;border:1px solid #C3CCD7;white-space:nowrap}
 </style></head><body><div id="m"></div><script>
 var RN=window.ReactNativeWebView;
@@ -87,9 +91,11 @@ function draw(d){
  clear();
  map.setDraggable(d.interactive!==false);map.setZoomable(d.interactive!==false);
  (d.polys||[]).forEach(function(p){p.rings.forEach(function(r){
-   var g=new K.Polygon({map:map,path:r.map(LL),strokeWeight:p.selected?3:1.5,strokeColor:p.selected?'#141A24':'#ffffff',strokeOpacity:1,fillColor:p.fill,fillOpacity:d.polyOpacity});
+   /* 채우지 않는 구(안전·정보 없음)도 누를 수 있게 거의 투명한 채움을 둔다 */
+   var g=new K.Polygon({map:map,path:r.map(LL),strokeWeight:p.selected?3:p.strokeWeight,strokeColor:p.selected?'#141A24':p.stroke,strokeOpacity:p.fill?0.9:0.8,
+     strokeStyle:p.dashed&&!p.selected?'shortdash':'solid',fillColor:p.fill||'#ffffff',fillOpacity:p.fill?d.polyOpacity:0.01});
    objs.push(g);K.event.addListener(g,'click',function(){send({type:'gu',gu:p.gu});});});
-   overlay(p.c,'<div class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="'+p.iconColor+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+ICONS[p.icon]+'</svg></div>',function(){send({type:'gu',gu:p.gu});},2);});
+   if(p.icon)overlay(p.c,'<div class="ic" style="color:'+p.iconColor+'"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="'+p.iconColor+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+ICONS[p.icon]+'</svg></div>',function(){send({type:'gu',gu:p.gu});},2);});
  if(d.route&&d.route.coords.length>1){var line=new K.Polyline({map:map,path:d.route.coords.map(LL),strokeWeight:6,strokeColor:d.accent,strokeOpacity:.9,strokeStyle:d.route.dashed?'shortdash':'solid'});objs.push(line);
    if(d.route.note){var c=d.route.coords,mid=[(c[0][0]+c[c.length-1][0])/2,(c[0][1]+c[c.length-1][1])/2];overlay(mid,'<div class="note">'+d.route.note+'</div>',null,5);}}
  (d.pins||[]).forEach(function(p){var cls=(p.closed?' closed':'')+(p.selected?' sel':'');

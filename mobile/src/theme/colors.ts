@@ -38,7 +38,7 @@ export const mapFill = {
   compound: '#8A1C1C',
   unknown: '#A7B0BC',
 } as const;
-export const mapFillOpacity = 0.45;
+export const mapFillOpacity = 0.38;   // 위험한 구만 이 값으로 채운다(안전 구는 채우지 않음)
 
 export type Neutral = { [K in keyof typeof neutral]: string };
 export type StatusPalette = { [K in StateKey]: { fg: string; solid: string; onSolid: string; onSolidSub: string; soft: string } };
