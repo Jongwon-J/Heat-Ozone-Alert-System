@@ -231,7 +231,7 @@ export default function Shelters() {
               <Txt v="heading">{`${listGu ?? '구 미선택'} 쉼터 ${guList.length}곳`}</Txt>
               <Txt tone="sub" accessibilityLiveRegion="polite">{origin ? `${origin.kind === 'office' ? origin.name : '내 위치'} 기준 거리 · 가까운 순` : '지금 열린 곳부터'}</Txt>
             </View>
-            <Button small label="다른 구" onPress={() => setPicker(true)} />
+            {meta?.mode !== 'demo' ? <Button small label="다른 구" onPress={() => setPicker(true)} /> : null}
           </View>
           {phase === 'byGu' ? <Button icon="LocateFixed" label="내 주변으로 돌아가기" onPress={() => { latest.current.phase = 'locating'; load({ relocate: true }); }} /> : null}
           <View>{shown.map((it) => <Row key={it.id} it={it} mode={mode} origin={pos} hideTime={!origin} straight={it.straight} same={same(it)} />)}</View>

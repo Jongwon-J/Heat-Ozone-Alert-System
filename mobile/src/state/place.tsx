@@ -1,6 +1,7 @@
 /**
  * 현재 위치 → 구·동(서울 100m 칸). 화면을 열 때·'위치 새로고침'을 누를 때만 한 번 조회(백그라운드 추적 없음).
- * 좌표는 메모리에만 두고 저장하지 않는다(설정에는 구 이름만). 구 표시는 GPS로 자동, 사용자가 직접 고르면 그 구를 유지.
+ * 좌표는 메모리에만 두고 저장하지 않는다(설정에는 구 이름만). 구는 위치로 자동(홈에 구 고르기 없음).
+ * 위치를 못 쓰거나 서울 밖이라 직접 고른 구도, 서울 안 위치가 잡히면 위치 구로 돌아간다.
  */
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { api } from '../api/endpoints';
@@ -55,7 +56,7 @@ export function PlaceProvider({ children }: { children: React.ReactNode }) {
         setSt(next);
         if (p.in_seoul && p.gu) {
           const cur = sRef.current;
-          update({ lastGpsGu: p.gu, ...(cur.guSource === 'gps' || !cur.gu ? { gu: p.gu } : {}) });
+          if (cur.gu !== p.gu || cur.guSource !== 'gps' || cur.lastGpsGu !== p.gu) update({ lastGpsGu: p.gu, gu: p.gu, guSource: 'gps' });
         }
         return next;
       } catch {

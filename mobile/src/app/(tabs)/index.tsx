@@ -111,17 +111,19 @@ function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening,
   }, [pos?.lat, pos?.lon, place.status, demoHour]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const bar = <PlaceBar open={picker} onOpenChange={setPicker} right={data && !prevEvening ? <Txt tone="sub">{`${clockOf(data.as_of)} 갱신`}</Txt> : null} />;
-  // 서울 밖이거나 위치를 못 써서 구가 없을 때만 구 고르기를 띄운다(수십 km 직선거리는 보여 주지 않음)
-  const outside = place.status === 'outside' && s.guSource === 'gps';
+  // 실사용 모드에서 서울 밖이거나 위치를 못 써서 구가 없을 때만 구 고르기를 띄운다(수십 km 직선거리는 보여 주지 않음).
+  // 데모 모드에서는 구 고르기 없이 데모 예시 위치가 잡힐 때까지 기다린다
+  const demoMode = meta?.mode === 'demo';
+  const outside = !demoMode && place.status === 'outside' && s.guSource === 'gps';
   if (!s.gu || outside) {
     return (
       <Screen>
         {bar}
         <Card style={{ gap: space.md }}>
           <IconCircle name="MapPin" color={c.accent} bg={c.accentSoft} />
-          <Txt v="heading">{outside ? '현재 위치가 서울 밖이에요' : place.status === 'locating' ? '현재 위치를 찾는 중…' : '볼 구를 골라 주세요'}</Txt>
-          <Txt tone="sub">{outside ? '서울 구를 고르면 그 구 상태를 보여 줘요' : '위치를 켜면 지금 있는 구로 바뀌어요'}</Txt>
-          <Button kind="primary" label="구 고르기" onPress={onPickGu} />
+          <Txt v="heading">{outside ? '현재 위치가 서울 밖이에요' : demoMode || place.status === 'locating' ? '현재 위치를 찾는 중…' : '볼 구를 골라 주세요'}</Txt>
+          {!demoMode ? <Txt tone="sub">{outside ? '서울 구를 고르면 그 구 상태를 보여 줘요' : '위치를 켜면 지금 있는 구로 바뀌어요'}</Txt> : null}
+          {!demoMode ? <Button kind="primary" label="구 고르기" onPress={onPickGu} /> : null}
         </Card>
       </Screen>
     );
