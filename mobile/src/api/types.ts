@@ -18,7 +18,7 @@ export type StatusResponse = {
   as_of: string;
   mode: 'demo' | 'live';
   demo_label: string | null;
-  heat_warning: { active: boolean; method: string; known: boolean };
+  heat_warning: { active: boolean; method: string; known: boolean; level?: string | null };   // level: 주의보·경보(재현값은 '특보')
   weather: { feels_like_c: number | null; temp_c: number | null; humidity: number | null; label_hour: number | null; station: string };
   provisional: boolean;
   notice: string;
@@ -97,7 +97,9 @@ export type AppEvent = {
   at: string;
   label?: number;
   state?: StateKey;
-  nearest?: { name: string; minutes: number | null; distance_m: number; indoor: string; mode: TravelMode } | null;
+  prev?: StateKey | null;          // 해제 전 상태
+  example?: boolean;               // 실제 기록이 아닌 '예시'(데모 전날 19시 알림·미리보기)
+  nearest?: { id?: number; name: string; minutes: number | null; distance_m: number; indoor: string; mode: TravelMode; lat?: number; lon?: number } | null;
 };
 
 export type Meta = {

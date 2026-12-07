@@ -46,23 +46,43 @@ def shelter_phrase(nearest: Optional[dict]) -> str:
     return f"{nearest['name']} {_travel(nearest)}"
 
 
+def _shelter_tail(nearest: Optional[dict]) -> str:
+    """' 가까운 쉼터 도보 N분'(차는 '차 약 N분'). 위치를 모르면 빈 문자열."""
+    t = _travel(nearest) if nearest else None
+    return f" 가까운 쉼터 {t}" if t else ""
+
+
 def alert_text(kind: str, gu: str, state: str, nearest: Optional[dict], ppm: Optional[float] = None,
                warning_known: bool = True, warning_level: Optional[str] = None, label: Optional[int] = None,
-               grade: Optional[str] = None) -> tuple[str, str]:
-    """푸시 문구: 제목 '[쉼표] + 구 + 무슨 일 + 숫자', 본문 '할 일 + 가까운 쉼터'(위치를 모르면 쉼터 문장 뺌)."""
+               grade: Optional[str] = None, prev: Optional[str] = None, feels: Optional[float] = None) -> tuple[str, str]:
+    """푸시 문구: 제목 '[쉼표] + 구 + 무슨 일 + 숫자', 본문 '할 일 + 가까운 쉼터'(위치를 모르면 쉼터 문장 뺌).
+    state: 발령은 그때 상태, 해제는 바뀐 뒤 상태. prev: 해제 전 상태(heat/blind/compound)."""
+    lvl = warning_level or "특보"
     if kind == "issue":
         if state == "compound":
-            t = _travel(nearest) if nearest else None
-            body = "야외활동 자제. 물 자주 마시기." + (f" 가까운 쉼터 {t}" if t else "")
-            return f"{APP} {gu} 폭염{warning_level or '특보'}·오존 나쁨", body
-        if warning_known:      # 특보 없는 오존 나쁨(사각지대)
-            return f"{APP} {gu} 오존 '나쁨' (폭염특보 없음)", "덥지 않아도 오존은 높아요. 무리한 야외 작업은 피하세요."
+            return f"{APP} {gu} 폭염{lvl}·오존 나쁨", "야외활동 자제. 물 자주 마시기." + _shelter_tail(nearest)
+        if state == "heat":        # 폭염 특보 단독(오존 정상), 결정대기 33
+            fl = f"체감 {round(feels)}℃. " if feels is not None else ""
+            return (f"{APP} {gu} 폭염{lvl} 발효 중",
+                    f"{fl}야외 작업 중 자주 쉬고 물을 마시세요." + _shelter_tail(nearest))
+        if warning_known:      # 특보 없는 오존 나쁨(사각지대), 결정대기 32: 쉼터 문장도 넣는다
+            return (f"{APP} {gu} 오존 '나쁨' (폭염특보 없음)",
+                    "덥지 않아도 오존은 높아요. 무리한 야외 작업은 피하세요." + _shelter_tail(nearest))
+        # 특보 조회 실패: 사각지대로 단정하지 않고 '오존 나쁨 발령' 문구 + 쉼터
         sp = shelter_phrase(nearest)
         return (f"{APP} {gu} 오존 '나쁨' {_ppm(ppm)}ppm",
                 "야외 작업은 잠시 쉬고, 가까운 쉼터를 이용하세요." + (f" {sp}" if sp else ""))
     if kind == "close":
         return f"{APP} {gu} 오늘 오존 알림 마감", "측정이 끊겨 해제를 확인하지 못했어요"
-    return f"{APP} {gu} 오존 '{grade or '보통'}'으로 내려갔어요", f"{label}시 기준 {_ppm(ppm)}ppm"
+    # 해제: 무엇이 내려갔는지에 따라
+    heat_gone = prev in ("heat", "compound") and state in ("safe", "blind")
+    ozone_gone = prev in ("blind", "compound") and state in ("safe", "heat")
+    if heat_gone and ozone_gone:
+        return f"{APP} {gu} 폭염{lvl} 해제·오존 '{grade or '보통'}'", f"{label}시 기준 {_ppm(ppm)}ppm"
+    if heat_gone:
+        return f"{APP} {gu} 폭염{lvl} 해제", f"{label}시 기준" + (" · 오존은 아직 '나쁨'이에요" if state == "blind" else "")
+    tail = f" · 폭염{lvl}는 계속돼요" if state == "heat" else ""
+    return f"{APP} {gu} 오존 '{grade or '보통'}'으로 내려갔어요", f"{label}시 기준 {_ppm(ppm)}ppm{tail}"
 
 
 def forecast_text(result: dict, gu: str, work_hours: tuple[int, int] = (11, 18)) -> tuple[str, str]:

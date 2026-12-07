@@ -16,7 +16,6 @@ from .devices import DeviceStore, send_expo
 from .shelters import ShelterIndex
 from .routes import CarRouter, WalkRouter
 
-STALE_HOURS = 2   # 측정 시각(라벨 끝)에서 2시간이 넘으면 '오래된 값'(보통 정시 후 15분 안에 공개, 결정대기 29번)
 from .status import STATE_LABEL, classify, feels_like, ozone_grade_word
 
 log = logging.getLogger("app.service")
@@ -45,6 +44,7 @@ class Service:
         self.devices = DeviceStore(STATE_DIR)
         self._cache: dict[str, tuple[float, object]] = {}
         self._last_warning = None            # 실서비스: 특보 조회 실패 시 마지막 값(최대 3시간)
+        self._whist: dict = {}               # 실서비스: 날짜 → {시: (특보 여부, 종류)}. 발령 판정을 시각별 특보로(메모리만)
         self._lock = threading.Lock()
         self._fetch_locks: dict[str, threading.Lock] = {}   # 같은 키를 동시에 두 번 부르지 않게
 
@@ -93,6 +93,11 @@ class Service:
         w = self._cached("wrn", 600, lambda: self.wrn.heat_warning(now))
         if w.known:
             self._last_warning = (time.time(), w)
+            if not self.s.is_demo:
+                day = self._whist.setdefault(now.date(), {})
+                day.setdefault(now.hour, (w.active, w.level))
+                for old in [k for k in self._whist if k < now.date()]:
+                    del self._whist[old]
             return w
         if self._last_warning and time.time() - self._last_warning[0] < 3 * 3600:
             lw = self._last_warning[1]
@@ -111,6 +116,29 @@ class Service:
                 "travel": self.s.travel, "rules": {k: self.rules[k] for k in ("ozone_ppm", "work_hours", "max_alerts_per_day")},
                 "notes": [messages.DEMO_NOTE if self.s.is_demo else messages.PROVISIONAL_NOTE]}
 
+    # ---------- 시각별 특보·체감온도(발령 판정·문구용) ----------
+    def _warn_timeline(self, date: dt.date, now: dt.datetime):
+        """라벨(시) → (특보 여부, 종류). 데모는 묶음의 시각별 특보, 실서비스는 이 서버가 본 시각별 기록
+        (기록 전 시각은 처음 본 값, 기록이 없으면 지금 값)."""
+        cur = self._warning(now)
+        if self.s.is_demo:
+            return lambda h: (lambda w: (w.active, w.level))(self.wrn.at_hour(date, h))
+        hist = self._whist.get(date, {})
+
+        def at(h: int):
+            ks = [k for k in hist if k <= h]
+            if ks:
+                return hist[max(ks)]
+            return hist[min(hist)] if hist else (cur.active, cur.level)
+        return at
+
+    def _feels_at(self, label: int, now: dt.datetime) -> Optional[float]:
+        if self.s.is_demo:
+            w = self.bundle.b["weather"].get(str(label)) or {}
+            return feels_like(w.get("ta"), w.get("rh"))
+        wx = self._cached("wx", 600, lambda: self.kma.current_weather(now))
+        return feels_like(wx.ta, wx.rh)
+
     # ---------- 상태 ----------
     def _gu_state(self, gu: str, now: dt.datetime, warning) -> dict:
         series = self._series(gu, now)
@@ -121,10 +149,11 @@ class Service:
         stale = False
         if o3 is not None and label is not None:
             measured = dt.datetime.combine(m_date, dt.time()) + dt.timedelta(hours=label)
-            stale = (now.replace(tzinfo=None) - measured) > dt.timedelta(hours=STALE_HOURS)
+            stale = (now.replace(tzinfo=None) - measured) > dt.timedelta(hours=self.rules.get("stale_hours", 2))
         # 색·상태 이름은 최근 측정값 기준(오래된 값이면 화면에 '오래된 값' 표시). 발령·해제 판정은 아래 scan(오늘 값만) 그대로
         state = classify(o3, warning.active, self.rules["ozone_ppm"])
-        evs = alerts.scan(gu, series.date, series.labels, warning.active, self.rules, self.session)
+        wt = self._warn_timeline(series.date, now)
+        evs = alerts.scan(gu, series.date, series.labels, lambda h: wt(h)[0], self.rules, self.session)
         subline = messages.SUBLINE[state]
         if not warning.known and state == "blind":
             subline = messages.SUBLINE_WARNING_UNKNOWN       # 특보를 모르면 '특보 없음'이라고 단정하지 않는다
@@ -147,7 +176,7 @@ class Service:
         return {
             "as_of": now.isoformat(), "mode": "demo" if self.s.is_demo else "live",
             "demo_label": f"과거 자료 재생 · {self.bundle.date}" if self.s.is_demo else None,
-            "heat_warning": {"active": warning.active, "method": warning.method, "known": warning.known},
+            "heat_warning": {"active": warning.active, "method": warning.method, "known": warning.known, "level": warning.level},
             "weather": {"feels_like_c": at, "temp_c": weather.ta, "humidity": weather.rh, "label_hour": weather.label,
                         "station": "서울(108) 기준" if self.s.is_demo else "서울 격자(60,127) 초단기실황"},
             "provisional": not self.s.is_demo,
@@ -199,10 +228,12 @@ class Service:
         warning = self._warning(now)
         series = self._series(gu, now)
         now_label = now.hour if now.date() == series.date else None
-        for e in alerts.scan(gu, series.date, series.labels, warning.active, self.rules, self.session, now_label):
+        wt = self._warn_timeline(series.date, now)
+        for e in alerts.scan(gu, series.date, series.labels, lambda h: wt(h)[0], self.rules, self.session, now_label):
+            lvl = wt(e.label)[1] or wt(e.label - 1)[1] or warning.level      # 해제 시각엔 특보가 없으니 직전 종류
             t, b = messages.alert_text(e.kind, gu, e.state, nearest if e.kind == "issue" else None, ppm=e.o3,
-                                       warning_known=warning.known, warning_level=warning.level, label=e.label,
-                                       grade=ozone_grade_word(e.o3))
+                                       warning_known=warning.known, warning_level=lvl, label=e.label,
+                                       grade=ozone_grade_word(e.o3), prev=e.prev, feels=self._feels_at(e.label, now))
             out.append(e.dict() | {"title": t, "body": b, "at": f"{e.date}T{e.label:02d}:00",
                                    "nearest": nearest if e.kind == "issue" else None})
         return out

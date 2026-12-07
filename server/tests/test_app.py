@@ -272,7 +272,8 @@ def test_push_text_table():
     from app.core.messages import alert_text
     # 사각지대(특보 없는 오존 나쁨)
     assert alert_text("issue", "강서구", "blind", NEAR, ppm=0.098) == (
-        "[쉼표] 강서구 오존 '나쁨' (폭염특보 없음)", "덥지 않아도 오존은 높아요. 무리한 야외 작업은 피하세요.")
+        "[쉼표] 강서구 오존 '나쁨' (폭염특보 없음)", "덥지 않아도 오존은 높아요. 무리한 야외 작업은 피하세요. 가까운 쉼터 도보 3분")
+    assert alert_text("issue", "강서구", "blind", None, ppm=0.098)[1] == "덥지 않아도 오존은 높아요. 무리한 야외 작업은 피하세요."
     # 특보를 모를 때의 오존 나쁨 발령(쉼터 포함 / 위치 모르면 쉼터 문장 뺌)
     assert alert_text("issue", "강서구", "blind", NEAR, ppm=0.098, warning_known=False) == (
         "[쉼표] 강서구 오존 '나쁨' 0.098ppm", "야외 작업은 잠시 쉬고, 가까운 쉼터를 이용하세요. 화곡6동주민센터 도보 3분")
@@ -330,3 +331,59 @@ def test_live_heat_warning_level(monkeypatch):
     monkeypatch.setattr(live, "_get", lambda *a, **k: {"response": {"body": {"items": {"item": [{"t6": t6}]}}}})
     w = live.LiveKmaWarning("k").heat_warning(None)
     assert w.active and w.level == "경보"
+
+
+# ---------- Part 3: 폭염 단독 발령·부분 해제(결정대기 32·33) ----------
+def test_heat_only_day_issues_and_releases():
+    """오존이 정상이어도 폭염 특보가 있으면 근무시간 첫 라벨에 '폭염 경보' 발령, 특보가 풀리면 해제."""
+    warn = lambda h: 11 <= h < 16          # noqa: E731  11시 발효 → 16시 해제
+    ev = alerts.scan("강남구", D, seq(h10=0.04, h11=0.05, h12=0.05, h15=0.06, h16=0.05, h17=0.04), warn, RULES)
+    assert [(e.kind, e.label, e.state, e.prev) for e in ev] == [("issue", 11, "heat", None), ("release", 16, "safe", "heat")]
+
+
+def test_heat_then_compound_then_ozone_release():
+    """데모 B 흐름: 폭염 특보 발령 → 오존까지 나빠져 복합 발령(2번째) → 오존만 내려가 부분 해제(특보는 계속)."""
+    ev = alerts.scan("강남구", D, seq(h10=0.048, h11=0.063, h12=0.074, h13=0.107, h16=0.11, h17=0.083, h18=0.075), True, RULES)
+    assert [(e.kind, e.label, e.state) for e in ev] == [("issue", 11, "heat"), ("issue", 13, "compound"), ("release", 17, "heat")]
+    assert alerts.is_active(ev)                              # 특보는 남아 있음
+    ev2 = alerts.scan("강남구", D, seq(h13=0.1, h17=0.05, h22=0.03), True, RULES, now_label=23)
+    assert [e.kind for e in ev2] == ["issue", "release"]    # 특보만 남았으면 '마감'을 보내지 않음
+
+
+def test_release_at_most_once_per_issue():
+    """복합으로 바로 발령(1번) → 오존만 내려감(부분 해제) → 특보도 해제: 해제는 발령 수만큼만."""
+    warn = lambda h: h < 17                # noqa: E731
+    ev = alerts.scan("강남구", D, seq(h13=0.1, h15=0.05, h17=0.05), warn, RULES)
+    assert [(e.kind, e.label) for e in ev] == [("issue", 13), ("release", 15)]
+
+
+def test_heat_outside_work_hours_and_cap_kept():
+    assert alerts.scan("강남구", D, seq(h9=0.05, h10=0.05), True, RULES) == []
+    warn = lambda h: h in (11, 13, 15)     # noqa: E731
+    ev = alerts.scan("강남구", D, seq(h11=0.05, h12=0.05, h13=0.05, h14=0.05, h15=0.05, h16=0.05), warn, RULES)
+    assert sum(e.kind == "issue" for e in ev) == 2
+
+
+def test_heat_only_push_text():
+    from app.core.messages import alert_text
+    assert alert_text("issue", "강남구", "heat", NEAR, warning_level="경보", feels=34.6) == (
+        "[쉼표] 강남구 폭염경보 발효 중", "체감 35℃. 야외 작업 중 자주 쉬고 물을 마시세요. 가까운 쉼터 도보 3분")
+    assert alert_text("release", "강남구", "safe", None, label=17, warning_level="주의보", prev="heat") == (
+        "[쉼표] 강남구 폭염주의보 해제", "17시 기준")
+    assert alert_text("release", "강남구", "heat", None, ppm=0.083, label=17, grade="보통", warning_level="경보", prev="compound") == (
+        "[쉼표] 강남구 오존 '보통'으로 내려갔어요", "17시 기준 0.083ppm · 폭염경보는 계속돼요")
+
+
+def test_demo_warning_timeline():
+    from app.adapters.demo import DemoKmaWarning
+    b = type("B", (), {})()
+    b.date = D
+    b.b = {"heat_warning": {"value": True, "prev": True, "method": "m",
+                            "timeline": [{"from": 0, "level": "특보"}, {"from": 16, "level": "경보"}]}}
+    w = DemoKmaWarning(b)
+    assert (w.at_hour(D, 15).level, w.at_hour(D, 16).level) == ("특보", "경보")
+    assert w.at_hour(D - dt.timedelta(days=1), 19).active
+
+
+def test_stale_hours_rule():
+    assert RULES["stale_hours"] == 2 and "heat" in RULES["alert_states"]

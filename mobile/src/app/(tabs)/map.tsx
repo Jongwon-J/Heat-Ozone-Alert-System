@@ -234,7 +234,7 @@ function GuSummary({ g, data, onClose, flat }: { g: GuStatus; data: StatusRespon
         <Txt>{`오존 ${g.ozone.ppm != null ? `${g.ozone.ppm.toFixed(3)}ppm` : '정보 없음'}${when ? ` · ${when}` : ''}`}</Txt>
         {g.ozone.stale ? <Badge label="지난 값" /> : null}
       </View>
-      <Txt tone="sub">{`체감 ${data.weather.feels_like_c != null ? `${Math.round(data.weather.feels_like_c)}℃` : '정보 없음'} · 폭염특보 ${data.heat_warning.active ? '발령' : '없음'}`}</Txt>
+      <Txt tone="sub">{`체감 ${data.weather.feels_like_c != null ? `${Math.round(data.weather.feels_like_c)}℃` : '정보 없음'} · 폭염특보 ${data.heat_warning.active ? (data.heat_warning.level && data.heat_warning.level !== '특보' ? data.heat_warning.level : '발령') : '없음'}`}</Txt>
     </View>
   );
   return flat ? body : <Card>{body}</Card>;

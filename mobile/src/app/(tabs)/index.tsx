@@ -144,7 +144,7 @@ function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening 
   const ozWhen = oz?.label_hour != null ? `${oz.date && today && oz.date < today ? '어제 ' : ''}${oz.label_hour}시 기준` : null;
   const onSolid = danger ? tone.onSolid : c.text;
   const onSub = danger ? tone.onSolidSub : c.textSub;
-  const warnText = !data ? '' : !data.heat_warning.known ? '확인 중' : data.heat_warning.active ? '발령' : '없음';
+  const warnText = !data ? '' : !data.heat_warning.known ? '확인 중' : data.heat_warning.active ? (data.heat_warning.level && data.heat_warning.level !== '특보' ? data.heat_warning.level : '발령') : '없음';
 
   return (
     <Screen>

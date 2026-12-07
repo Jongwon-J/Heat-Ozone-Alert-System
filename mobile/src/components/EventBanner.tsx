@@ -24,7 +24,9 @@ export function EventBanner() {
   if (path.startsWith('/shelters')) return null;
   if (path === '/' && banner.kind === 'issue' && banner.gu === st.gu) return null;   // 홈 상태 카드가 이미 크게 보여 줌
   if (path === '/map' && banner.kind === 'issue' && banner.gu === st.gu) return null;   // 지도 위 내 구 카드와 중복
-  const tone = banner.kind === 'issue' ? s[banner.state === 'compound' ? 'compound' : 'blind'] : banner.kind === 'release' ? s.safe : s.unknown;
+  const issueKey = banner.state === 'compound' || banner.state === 'heat' ? banner.state : 'blind';
+  const tone = banner.kind === 'issue' ? s[issueKey] : banner.kind === 'release' ? s.safe : s.unknown;
+  const icon = banner.kind === 'issue' ? (banner.state === 'heat' ? 'Thermometer' : 'TriangleAlert') : banner.kind === 'release' ? 'CircleCheck' : 'Bell';
   const go = () => {
     dismissBanner();
     if (banner.kind === 'issue') router.push({ pathname: '/shelters', params: { from: 'alert' } });
@@ -33,7 +35,7 @@ export function EventBanner() {
   return (
     <View accessibilityLiveRegion="assertive" style={[styles.wrap, { backgroundColor: c.card }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${banner.title}. ${banner.body}`} onPress={go} style={styles.main}>
-        <Icon name={banner.kind === 'issue' ? 'TriangleAlert' : banner.kind === 'release' ? 'CircleCheck' : 'Bell'} color={tone.fg} size={20} />
+        <Icon name={icon} color={tone.fg} size={20} />
         {/* 푸시 제목의 '[쉼표]'는 앱 안에서는 빼고 보여 준다 */}
         <Txt v="label" numberOfLines={1} style={{ flex: 1 }}>{banner.title.replace(/^\[쉼표\]\s*/, '')}</Txt>
         <Icon name="ChevronRight" color={c.textSub} size={20} />

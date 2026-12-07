@@ -272,4 +272,5 @@ class ShelterIndex:
         if not cand or cand[0].get("open_now") is False:
             return None
         c = cand[0]
-        return {"name": c["name"], "indoor": "실내", "distance_m": c["distance_m"], "minutes": c["minutes"], "mode": mode}
+        return {"id": c["id"], "name": c["name"], "indoor": "실내", "distance_m": c["distance_m"], "minutes": c["minutes"],
+                "mode": mode, "lat": c["lat"], "lon": c["lon"]}

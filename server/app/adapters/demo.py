@@ -137,10 +137,25 @@ class DemoKmaShortForecast:
 
 
 class DemoKmaWarning:
+    """특보 재생. 묶음의 heat_warning.timeline이 있으면 시각별(예: 0시부터 '특보', 16시부터 '경보'), 없으면 하루 내내 같은 값."""
+
     def __init__(self, bundle: DemoBundle):
         self.bundle = bundle
 
-    def heat_warning(self, now: dt.datetime) -> HeatWarning:
+    def at_hour(self, d: dt.date, hour: int) -> HeatWarning:
         hw = self.bundle.b["heat_warning"]
-        v = hw["value"] if now.date() == self.bundle.date else hw["prev"]
-        return HeatWarning(bool(v), hw["method"], level="특보" if v else None)
+        if d != self.bundle.date:
+            v = bool(hw["prev"])
+            return HeatWarning(v, hw["method"], level=(hw.get("prev_level") or "특보") if v else None)
+        tl = hw.get("timeline")
+        if tl:
+            level = None
+            for e in sorted(tl, key=lambda e: e["from"]):
+                if e["from"] <= hour:
+                    level = e["level"]
+            return HeatWarning(level is not None, hw["method"], level=level)
+        v = bool(hw["value"])
+        return HeatWarning(v, hw["method"], level="특보" if v else None)
+
+    def heat_warning(self, now: dt.datetime) -> HeatWarning:
+        return self.at_hour(now.date(), now.hour)
