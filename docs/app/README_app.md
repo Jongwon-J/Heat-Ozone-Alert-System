@@ -24,9 +24,9 @@ python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
 /opt/anaconda3/envs/gate3-review/bin/python scripts/build_shelter_table.py
 /opt/anaconda3/envs/gate3-review/bin/python scripts/build_demo_bundle.py --date 2024-06-14
 /opt/anaconda3/envs/gate3-review/bin/python scripts/build_demo_bundle.py --date 2024-09-10
-# 데모 B: 보도로 확인한 시각별 특보(0시 특보, 16시 경보)를 넣는다(근거: 리뷰로그 Part 4)
-/opt/anaconda3/envs/gate3-review/bin/python scripts/build_demo_bundle.py --date 2025-07-28 --warning "0:특보,16:경보" --warning-prev 특보 \
-  --warning-method "보도 확인: 7/27 전국 대부분 폭염특보(더팩트), 7/28 16시 서울 폭염경보 확대(뉴스후플러스). 16시 전 종류(주의보·경보)는 확인 못 함"
+# 데모 B: 기상청 API허브로 확인한 특보(7/24부터 폭염경보, 7/28 하루 종일 경보)를 넣는다(근거: docs/app/근거/데모B_근거.md)
+/opt/anaconda3/envs/gate3-review/bin/python scripts/build_demo_bundle.py --date 2025-07-28 --warning "0:경보" --warning-prev 경보 \
+  --warning-method "기상청 API허브 특보자료(wrn_met_data.php, wrn=H, 서울 4개 특보구역): 7/24 10:00 주의보→경보 변경, 8/3 16:30 해제. 7/27~28 하루 종일 폭염경보"
 
 # 실행 (접속 로그 끔: 좌표가 로그에 남지 않게)
 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log
@@ -91,7 +91,7 @@ python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
 | 시나리오 | 날짜 | 장면 | 위치(GPS 대신) |
 |---|---|---|---|
 | A 사각지대 | 2024-06-14(금) | 폭염 특보 없는 오존 나쁨. 강서구 13시 발령 → 17시 해제, 전날 예보 알림 있음 | 강서구 화곡6동(예시 위치) |
-| B 복합 위험 | 2025-07-28(월) | 폭염 특보 중. 11시 폭염 발령 → 13시 복합 위험 발령 → 16시 경보로 → 17시 오존 해제(폭염경보는 계속). 전날 19시 알림은 '예시' | 강남역~역삼역 테헤란로(예시 위치) |
+| B 복합 위험 | 2025-07-28(월) | 폭염경보 중(하루 종일, 기상청 공식). 11시 폭염 발령 → 13시 복합 위험 발령 → 17시 오존 해제(폭염경보는 계속). 같은 날 서울 오존주의보 14~16시(에어코리아 공식). 전날 19시 알림은 '예시' | 강남역~역삼역 테헤란로(예시 위치) |
 
 - 재생 중에는 GPS 대신 시나리오의 예시 위치를 쓰고, 보는 구도 시나리오 구로 바뀐다. 재생을 멈추면 원래 고른 구로 돌아간다.
 - 화면 맨 위 띠: `데모` 배지 + `B · 2025년 7월 28일(월) 13:07` + 버튼 3개(**일시정지/다시 재생 · 다음 시각 · 처음부터**). '다음 시각'은 다음 정시로 건너뛴다.

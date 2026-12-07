@@ -200,7 +200,7 @@ class DemoKmaShortForecast:
 
 
 class DemoKmaWarning:
-    """특보 재생. 묶음의 heat_warning.timeline이 있으면 시각별(예: 0시부터 '특보', 16시부터 '경보'), 없으면 하루 내내 같은 값."""
+    """특보 재생. 묶음의 heat_warning.timeline이 있으면 시각별(예: 0시부터 '주의보', 16시부터 '경보'), 없으면 하루 내내 같은 값."""
 
     def __init__(self, bundle: DemoBundle):
         self.bundle = bundle

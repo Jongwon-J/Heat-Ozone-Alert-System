@@ -12,9 +12,9 @@
   · 최고 체감온도 = 다음날 10~18시 ASOS 체감온도 최고값
 출력(git 제외): server/data/demo/<날짜>.json
 실행: /opt/anaconda3/envs/gate3-review/bin/python server/scripts/build_demo_bundle.py [--date 2024-06-14]
-데모 B(2025-07-28): 실제 특보 이력을 보도로 확인한 시각별 특보를 넣는다(재현 규칙 대신).
-  ... --date 2025-07-28 --warning "0:특보,16:경보" --warning-prev 특보 \
-      --warning-method "보도 확인: 27일 전국 대부분 폭염특보, 28일 16시 서울 폭염경보 확대(리뷰로그 Part 4)"
+데모 B(2025-07-28): 기상청 API허브 특보자료로 확인한 실제 특보를 넣는다(재현 규칙 대신).
+  ... --date 2025-07-28 --warning "0:경보" --warning-prev 경보 \
+      --warning-method "기상청 API허브 특보자료(wrn_met_data.php, wrn=H, 서울 4개 특보구역): 7/24 10:00 주의보→경보 변경, 8/3 16:30 해제. 7/27~28 하루 종일 폭염경보"
 """
 import argparse, json, os, sys
 import pandas as pd
@@ -41,7 +41,7 @@ def grade(v):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default="2024-06-14")
-    ap.add_argument("--warning", help="시각별 특보 '시:종류,…'(예: 0:특보,16:경보). 없으면 Gate 1 재현 규칙")
+    ap.add_argument("--warning", help="시각별 특보 '시:종류,…'(예: 0:경보 또는 0:주의보,16:경보). 없으면 Gate 1 재현 규칙")
     ap.add_argument("--warning-prev", help="전날 특보 종류(있으면 전날도 특보 중)")
     ap.add_argument("--warning-method", default="")
     a = ap.parse_args()

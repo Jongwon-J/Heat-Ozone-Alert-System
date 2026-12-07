@@ -454,7 +454,7 @@ def test_demo_b_schedule_and_flow(client):
 @needs_b
 @pytest.mark.parametrize("kind,title", [
     ("ozone", "[쉼표] 강서구 오존 '나쁨' 0.100ppm"), ("blind", "[쉼표] 강서구 오존 '나쁨' (폭염특보 없음)"),
-    ("heat", "[쉼표] 강남구 폭염특보 발효 중"), ("compound", "[쉼표] 강남구 폭염특보·오존 나쁨"),
+    ("heat", "[쉼표] 강남구 폭염경보 발효 중"), ("compound", "[쉼표] 강남구 폭염경보·오존 나쁨"),
     ("release", "[쉼표] 강남구 오존 '보통'으로 내려갔어요"), ("forecast", "[쉼표] 내일 강남구 오존 '나쁨' 예보"),
 ])
 def test_notify_preview(client, kind, title):
