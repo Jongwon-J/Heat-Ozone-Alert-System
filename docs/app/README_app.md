@@ -73,6 +73,11 @@ python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 ## 3. 데모 모드 (발표용)
 
+**시연 준비**
+- **시연 전 `.env`의 `APP_DATA_MODE`를 비우고(`APP_DATA_MODE=`) 서버를 다시 켤 것.** `.env`는 서버를 켤 때만 읽으므로, 값을 바꾼 뒤 켜 둔 서버를 그대로 쓰면 실서비스(live) 모드로 남아 데모 버튼이 막힌다. 다시 켠 뒤 `curl localhost:8000/v1/meta`의 `"mode":"demo"`를 확인한다.
+- 데모 묶음(`server/data/demo/2024-06-14.json`, `2025-07-28.json`)이 있는지 확인(없으면 1절 명령).
+- 진행표: `docs/app/시연_순서.md`.
+
 서버는 기본이 데모 모드다(`APP_DATA_MODE`를 비우거나 `demo`). 과거 확정자료 하루를 빠르게 재생하고, 모든 화면 맨 위에 `데모 · 2024년 6월 14일(금) · 14:19` 띠가 나온다.
 
 **앱에서 재생하기**
