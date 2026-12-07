@@ -11,7 +11,8 @@ import { Button } from '../../components/Button';
 import { PlaceBar } from '../../components/PlaceBar';
 import { Card } from '../../components/Card';
 import { Icon, IconCircle } from '../../components/Icon';
-import { ErrorBox, StaleNote } from '../../components/Notice';
+import { ErrorBox, failText, StaleNote } from '../../components/Notice';
+import { SERVER_TEXT } from '../../api/client';
 import { Screen } from '../../components/Screen';
 import { Badge } from '../../components/Section';
 import { NearbyMap, type Highlight } from '../../components/NearbyMap';
@@ -176,7 +177,7 @@ function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening,
       {prevEvening ? <Txt tone="sub">오늘 측정값은 아침부터 나와요</Txt> : null}
 
       {!prevEvening && !data && st.loading ? <Card><Txt v="heading" tone="sub">불러오는 중…</Txt></Card> : null}
-      {!prevEvening && !data && st.error ? <ErrorBox big title="지금 상태를 못 불러왔어요" body="인터넷 연결을 확인해 주세요" onRetry={st.reload} /> : null}
+      {!prevEvening && !data && st.error ? <ErrorBox big title={st.error === SERVER_TEXT ? SERVER_TEXT : '지금 상태를 못 불러왔어요'} body={failText(st.error)} server={st.error === SERVER_TEXT} onRetry={st.reload} /> : null}
 
       {!prevEvening && item && data ? (
         <Card bg={danger ? tone.solid : undefined} style={{ gap: space.lg }}>

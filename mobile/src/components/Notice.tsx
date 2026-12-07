@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { SERVER_TEXT } from '../api/client';
 import { ago } from '../logic/status';
 import { space, useTheme } from '../theme';
 import { Button } from './Button';
@@ -18,13 +19,20 @@ export function StaleNote({ savedAt, onRetry }: { savedAt: number | null; onRetr
   );
 }
 
+/** 불러오기 실패 안내 문장: 폰 인터넷이 끊겼는지, 서버만 안 되는지에 따라 */
+export function failText(error: string | null): string {
+  if (error === SERVER_TEXT) return '컴퓨터의 서버가 켜져 있는지 확인해 주세요';
+  if (error && error.startsWith('서버 응답')) return '잠시 뒤 다시 시도해 주세요';
+  return '인터넷 연결을 확인해 주세요';
+}
+
 /** 불러오기 실패: 카드 하나. */
-export function ErrorBox({ title, body, onRetry }: { title: string; body: string; onRetry: () => void; big?: boolean }) {
+export function ErrorBox({ title, body, onRetry, server }: { title: string; body: string; onRetry: () => void; big?: boolean; server?: boolean }) {
   const { c, s } = useTheme();
   return (
     <Card style={{ gap: space.md }}>
       <View accessible accessibilityRole="summary" accessibilityLabel={`${title}. ${body}`} style={{ flexDirection: 'row', gap: space.md, alignItems: 'center' }}>
-        <IconCircle name="WifiOff" color={s.unknown.fg} bg={c.surface} />
+        <IconCircle name={server ? 'ServerOff' : 'WifiOff'} color={s.unknown.fg} bg={c.surface} />
         <View style={{ flex: 1 }}>
           <Txt v="heading">{title}</Txt>
           <Txt tone="sub">{body}</Txt>

@@ -45,21 +45,19 @@ python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 ## 2. 폰에서 보기 (Expo Go)
 
-1. 폰에 **Expo Go**를 설치한다(App Store / Play 스토어).
-2. PC와 폰을 **같은 와이파이**에 연결한다.
-3. PC에서 서버(1절)를 켠 뒤 다음을 실행한다.
-   ```bash
-   cd mobile
-   npm install
-   npx expo start            # QR 코드가 나옴
-   ```
-4. QR 코드를 찍는다. iPhone은 기본 카메라, Android는 Expo Go 안의 스캔을 쓴다.
-5. 첫 화면 안내(3단계, 건너뛰기 가능)에서 구 → 위치 → 알림 순서로 고른다.
+준비: 폰에 **Expo Go**(App Store / Play 스토어)를 설치하고, 처음 한 번 `cd mobile && npm install`.
 
-서버 주소는 자동으로 잡힌다(개발 PC IP:8000). 연결이 안 되면 두 가지 방법이 있다.
-- 앱 **설정 → 발표·개발용 → 서버 연결**에 `http://<PC의 IP>:8000`을 넣는다. PC의 IP는 macOS에서 `ipconfig getifaddr en0`으로 확인한다.
-- 또는 실행할 때 `EXPO_PUBLIC_API_URL=http://<PC IP>:8000 npx expo start`로 넘긴다.
-- 회사·학교 와이파이처럼 기기끼리 통신을 막는 곳에서는 `npx expo start --tunnel`을 쓰고 서버 주소를 직접 넣는다.
+1. **서버 켜기**: 1절 명령으로 컴퓨터에서 API 서버를 켠다(발표 데모는 `.env`의 `APP_DATA_MODE`를 비우거나 `APP_DATA_MODE=demo`).
+2. **`cd mobile && npx expo start --tunnel`**: 터널(밖에서 들어올 수 있는 임시 주소, `https://….on.expo.app`)을 만든다.
+3. **QR 찍기**: iPhone은 기본 카메라, Android는 Expo Go 안의 스캔.
+
+와이파이·핫스팟이 달라도, IP 주소를 넣지 않아도 된다. Metro(앱 화면을 내려 주는 개발 서버)가 `/v1/…` 요청을 컴퓨터의 API 서버(`127.0.0.1:8000`)로 넘겨 주므로(`mobile/metro.config.js`), 터널 하나로 앱과 API가 함께 간다. 앱은 서버를 **Metro 주소 그 자체**에서 찾는다(`:8000`을 붙이지 않음).
+
+연결 확인: 앱의 숨은 메뉴(설정 → 앱 정보 → 버전 7번) → **서버 연결**에 지금 주소와 연결 성공·실패, 응답 시간이 나온다. 컴퓨터에서는 `curl https://<터널 주소>/v1/meta`.
+
+화면 위 한 줄 안내
+- `인터넷 연결 없음`: 폰 자체의 인터넷이 끊겼다.
+- `서버에 연결할 수 없어요`: 폰 인터넷은 되는데 컴퓨터의 API 서버(또는 터널)에 닿지 않는다 → 1단계 서버가 켜져 있는지 확인.
 
 브라우저로 볼 때는 `npx expo start --web`을 쓴다. 알림은 화면 위 배너로 나온다.
 
@@ -164,5 +162,12 @@ curl -X POST localhost:8000/v1/demo/stop      # 멈추기
 - **원격 푸시**: Expo 프로젝트 ID가 없어 앱이 꺼져 있으면 알림이 오지 않는다. Android Expo Go는 원격 푸시를 지원하지 않는다.
 - **알림톡·문자 미지원**.
 - **측정 한계**: 시나리오 시간은 웹 화면 반응만 잰 값이다. 실제 폰의 알림 도착 지연과 지도 앱 실행 시간은 포함하지 않았다.
+
+## 부록: 폰 연결 문제 해결
+
+- **서버 주소 결정 순서**: 숨은 메뉴에 직접 넣은 주소 > `EXPO_PUBLIC_API_URL` > (개발 중) Metro 주소 > `http://localhost:8000`.
+- **`서버에 연결할 수 없어요`가 계속 뜰 때**: `curl localhost:8000/v1/health`로 서버가 켜져 있는지 본다. Metro를 켠 뒤 `mobile/metro.config.js`를 바꿨다면 `npx expo start`를 다시 켠다. API 서버가 다른 곳에 있으면 `API_PROXY_TARGET=http://<주소>:8000 npx expo start --tunnel`.
+- **터널을 쓰지 않고 같은 와이파이에서 볼 때**: `npx expo start`(LAN)도 같은 방식으로 Metro 주소(`http://<PC IP>:8081`)로 API를 부른다.
+- **주소를 직접 넣어야 할 때(예전 방식)**: 숨은 메뉴 → 서버 연결에 `http://<PC의 IP>:8000`을 넣거나 `EXPO_PUBLIC_API_URL=http://<PC IP>:8000 npx expo start`. PC의 IP는 macOS `ipconfig getifaddr en0`. IPv6 전용 핫스팟이면 `ifconfig en0 | grep inet6`의 전역 주소를 `http://[<IPv6 주소>]:8000` 형태로 넣고, 서버를 `--host ::`로 켠다. 이 방식은 네트워크가 바뀔 때마다 다시 넣어야 해서 발표에는 권하지 않는다.
 
 결정을 기다리는 항목은 `docs/app/결정대기.md`, 리뷰 3라운드 기록과 전후 화면은 `docs/app/리뷰로그.md`·`docs/app/screens/`에 있다.

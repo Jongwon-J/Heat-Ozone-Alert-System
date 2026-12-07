@@ -11,6 +11,7 @@ import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { ApiError } from '../api/client';
 import { api } from '../api/endpoints';
 import type { AppEvent, Meta, PreviewKind } from '../api/types';
 import { takeNew } from '../logic/events';
@@ -20,9 +21,12 @@ import { usePlace } from './place';
 import { useSettings } from './settings';
 
 type Perm = 'granted' | 'denied' | 'undetermined';
+/** ok: 서버 응답 받음, offline: 폰 인터넷이 끊김, server: 인터넷은 되는데 우리 서버에 닿지 않음 */
+export type Conn = 'ok' | 'offline' | 'server';
 type LiveCtx = {
   meta: Meta | null;
   online: boolean;
+  conn: Conn;
   tick: number;              // 상태 화면 새로고침 신호(데모 가상 시각이 흐를 때 증가)
   banner: AppEvent | null;   // 앱 안 배너(웹·포그라운드용)
   dismissBanner: () => void;
@@ -41,7 +45,7 @@ type LiveCtx = {
 };
 
 const Ctx = createContext<LiveCtx>({
-  meta: null, online: true, tick: 0, banner: null, dismissBanner: () => {},
+  meta: null, online: true, conn: 'ok', tick: 0, banner: null, dismissBanner: () => {},
   startDemo: async () => {}, stopDemo: async () => {}, refreshMeta: async () => {}, reRegister: () => {},
   notifPerm: 'undetermined', refreshNotifPerm: async () => {}, remotePush: false,
   pauseDemo: async () => {}, resumeDemo: async () => {}, stepDemo: async () => {}, restartDemo: async () => {}, previewNotify: async () => {},
@@ -72,7 +76,8 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   const scheduled = useRef<{ ids: string[]; events: Set<string> }>({ ids: [], events: new Set() });
   const [schedTick, setSchedTick] = useState(0);
   const [meta, setMeta] = useState<Meta | null>(null);
-  const [online, setOnline] = useState(true);
+  const [conn, setConn] = useState<Conn>('ok');
+  const online = conn === 'ok';
   const [tick, setTick] = useState(0);
   const [banner, setBanner] = useState<AppEvent | null>(null);
   const [regTick, setRegTick] = useState(0);
@@ -118,11 +123,11 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     try {
       const m = await api.meta();
       setMeta(m);
-      setOnline(true);
+      setConn('ok');
       AsyncStorage.setItem(META_KEY, JSON.stringify(m)).catch(() => {});
       return m;
-    } catch {
-      setOnline(false);
+    } catch (e) {
+      setConn(e instanceof ApiError && e.kind === 'offline' ? 'offline' : 'server');
       return null;
     }
   }, []);
@@ -280,11 +285,11 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   }, [refreshMeta]);
 
   const value = useMemo(
-    () => ({ meta, online, tick, banner, dismissBanner: () => setBanner(null), startDemo, stopDemo, refreshMeta,
+    () => ({ meta, online, conn, tick, banner, dismissBanner: () => setBanner(null), startDemo, stopDemo, refreshMeta,
       reRegister: () => setRegTick((t) => t + 1), notifPerm, refreshNotifPerm, remotePush,
       pauseDemo: () => demoAction(api.demoPause), resumeDemo: () => demoAction(api.demoResume), stepDemo: () => demoAction(api.demoStep),
       restartDemo: () => demoAction(() => api.demoStart(s.demoSecondsPerHour, meta?.demo?.date ?? s.demoDate)), previewNotify }),
-    [meta, online, tick, banner, startDemo, stopDemo, refreshMeta, notifPerm, refreshNotifPerm, remotePush, demoAction, previewNotify, s.demoSecondsPerHour, s.demoDate],
+    [meta, online, conn, tick, banner, startDemo, stopDemo, refreshMeta, notifPerm, refreshNotifPerm, remotePush, demoAction, previewNotify, s.demoSecondsPerHour, s.demoDate],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

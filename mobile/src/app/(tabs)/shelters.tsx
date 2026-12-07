@@ -36,7 +36,7 @@ const addrKey = (a: string | null) => (a ? a.replace(/^서울특별시\s*/, '').
 export default function Shelters() {
   const params = useLocalSearchParams<{ from?: string; gu?: string }>();
   const { s, update } = useSettings();
-  const { meta, reRegister, dismissBanner, banner, tick } = useLive();
+  const { meta, reRegister, dismissBanner, banner, tick, conn } = useLive();
   const place = usePlace();
   const { c } = useTheme();
   const mode = s.travelMode;
@@ -241,7 +241,7 @@ export default function Shelters() {
 
       {phase === 'offline' ? (
         <View>
-          <Txt tone="sub" style={{ marginBottom: space.sm }}>인터넷이 끊겨 저장된 목록을 직선거리 순으로 보여요</Txt>
+          <Txt tone="sub" style={{ marginBottom: space.sm }}>{conn === 'offline' ? '인터넷이 끊겨 저장된 목록을 직선거리 순으로 보여요' : '서버에 연결할 수 없어 저장된 목록을 직선거리 순으로 보여요'}</Txt>
           {list.map((it) => <Row key={it.id} it={it} mode={mode} origin={pos} straight same={same(it)} />)}
         </View>
       ) : null}

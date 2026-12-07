@@ -1,8 +1,8 @@
 /** 숨은 개발자 메뉴(설정 > 앱 정보 > 버전 7번 누르기): 데모 시나리오(과거 자료 재생), 알림 미리보기, 서버 주소. */
 import { router, Stack } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { apiBase } from '../api/client';
+import { apiBaseInfo, ping, type BaseSource } from '../api/client';
 import { Button } from '../components/Button';
 import { Icon } from '../components/Icon';
 import { Screen } from '../components/Screen';
@@ -17,11 +17,26 @@ import { radius, space, stroke, touch, type as T, useTheme } from '../theme';
 
 export default function Dev() {
   const { s, update } = useSettings();
-  const { meta, startDemo, stopDemo, online, previewNotify } = useLive();
+  const { meta, startDemo, stopDemo, previewNotify, refreshMeta } = useLive();
   const { c } = useTheme();
   const [url, setUrl] = useState(s.apiUrl ?? '');
   const [busy, setBusy] = useState(false);
   const demo = meta?.demo;
+  const base = apiBaseInfo();
+  const [check, setCheck] = useState<{ busy: boolean; r?: Awaited<ReturnType<typeof ping>>; at?: number }>({ busy: false });
+  const runCheck = useCallback(async () => {
+    setCheck((p) => ({ ...p, busy: true }));
+    const r = await ping();
+    setCheck({ busy: false, r, at: Date.now() });
+    refreshMeta();
+  }, [refreshMeta]);
+  useEffect(() => {
+    runCheck();
+  }, [s.apiUrl]); // eslint-disable-line react-hooks/exhaustive-deps
+  const r = check.r;
+  const status = check.busy && !r ? '확인 중…'
+    : !r ? '' : r.ok ? `연결 성공 · ${r.ms}ms${r.mode ? ` · ${r.mode === 'demo' ? '데모 모드' : '실제 자료 모드'}` : ''}`
+      : `연결 실패 · ${r.kind === 'offline' ? '폰 인터넷이 끊겼어요' : '서버에 연결할 수 없어요'} (${r.ms}ms)`;
   return (
     <Screen>
       <Stack.Screen options={{ title: '개발자 메뉴', headerShown: true }} />
@@ -90,11 +105,19 @@ export default function Dev() {
       </Section>
 
       <Section title="서버 연결">
-        <Txt tone="sub">{online ? `연결됨 · ${apiBase()}` : `연결 안 됨 · ${apiBase()}`}</Txt>
+        <View style={[styles.connBox, { borderColor: c.line, backgroundColor: c.card }]}>
+          <Txt v="caption" tone="sub">{`지금 서버 주소 · ${SOURCE_LABEL[base.source]}`}</Txt>
+          <Txt v="label" selectable>{base.base}</Txt>
+          <View style={styles.connRow}>
+            <Icon name={!r ? 'Clock' : r.ok ? 'CircleCheck' : r.kind === 'offline' ? 'WifiOff' : 'ServerOff'} color={!r ? c.textSub : r.ok ? c.accent : c.text} size={18} />
+            <Txt accessibilityLiveRegion="polite" style={{ flex: 1 }}>{status}</Txt>
+          </View>
+        </View>
+        <Button kind="secondary" icon="RefreshCw" label={check.busy ? '확인 중…' : '연결 확인'} disabled={check.busy} onPress={runCheck} />
         <TextInput
           value={url}
           onChangeText={setUrl}
-          placeholder="예: http://192.168.0.10:8000 (비우면 자동)"
+          placeholder="비우면 자동(개발 중엔 Metro 주소)"
           placeholderTextColor={c.textSub}
           autoCapitalize="none"
           autoCorrect={false}
@@ -108,6 +131,10 @@ export default function Dev() {
   );
 }
 
+const SOURCE_LABEL: Record<BaseSource, string> = {
+  manual: '직접 넣은 주소', env: 'EXPO_PUBLIC_API_URL', metro: '자동 · Metro 개발 서버가 API 서버로 전달', default: '기본값',
+};
+
 const PREVIEWS: [PreviewKind, string][] = [
   ['ozone', '오존 나쁨'], ['heat', '폭염 단독'], ['blind', '사각지대'], ['compound', '복합 위험'], ['release', '해제'], ['forecast', '전날 19시'],
 ];
@@ -116,5 +143,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   cell: { flexBasis: '47%', flexGrow: 1 },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderRadius: radius, padding: space.md, minHeight: touch, borderWidth: stroke.focus },
+  connBox: { gap: 4, borderWidth: 1, borderRadius: radius, padding: space.md },
+  connRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: 2 },
   input: { minHeight: touch, borderWidth: stroke.control, borderRadius: radius, paddingHorizontal: space.md, ...T.body },
 });

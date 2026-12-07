@@ -5,7 +5,7 @@
  */
 import {
   Bell, Building2, Car, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleCheck, CircleHelp, Clock, Ellipsis, ExternalLink,
-  FileText, Footprints, History, House, Info, LocateFixed, Map, MapPin, Navigation, OctagonAlert, Pause, Play, RefreshCw, RotateCcw, Settings, ShieldCheck,
+  FileText, Footprints, History, House, Info, LocateFixed, Map, MapPin, Navigation, OctagonAlert, Pause, Play, RefreshCw, RotateCcw, ServerOff, Settings, ShieldCheck,
   SkipForward, Square, Thermometer, TriangleAlert, WifiOff, Wind, X,
 } from 'lucide-react-native';
 import React from 'react';
@@ -14,7 +14,7 @@ import { iconSize, iconStroke } from '../theme';
 
 const ICONS = {
   Bell, Building2, Car, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleCheck, CircleHelp, Clock, Ellipsis, ExternalLink,
-  FileText, Footprints, History, House, Info, LocateFixed, Map, MapPin, Navigation, OctagonAlert, Pause, Play, RefreshCw, RotateCcw, Settings, ShieldCheck,
+  FileText, Footprints, History, House, Info, LocateFixed, Map, MapPin, Navigation, OctagonAlert, Pause, Play, RefreshCw, RotateCcw, ServerOff, Settings, ShieldCheck,
   SkipForward, Square, Thermometer, TriangleAlert, WifiOff, Wind, X,
 };
 export type IconName = keyof typeof ICONS;

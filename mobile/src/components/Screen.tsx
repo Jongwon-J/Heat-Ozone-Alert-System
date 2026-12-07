@@ -1,6 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { OFFLINE_TEXT, SERVER_TEXT } from '../api/client';
 import { useLive } from '../state/live';
 import { screenPad, space, useTheme } from '../theme';
 import { DemoBanner } from './DemoBanner';
@@ -8,15 +9,15 @@ import { EventBanner } from './EventBanner';
 import { Icon } from './Icon';
 import { Txt } from './Txt';
 
-/** 연결이 끊기면 모든 화면 위에 한 줄 */
+/** 연결이 안 되면 모든 화면 위에 한 줄. 폰 인터넷이 끊겼을 때만 '인터넷 연결 없음', 서버만 안 될 때는 '서버에 연결할 수 없어요' */
 function OfflineBand() {
-  const { online } = useLive();
+  const { conn } = useLive();
   const { c } = useTheme();
-  if (online) return null;
+  if (conn === 'ok') return null;
   return (
     <View accessibilityLiveRegion="polite" style={[styles.offline, { backgroundColor: c.surface }]}>
-      <Icon name="WifiOff" color={c.textSub} size={18} />
-      <Txt v="caption" tone="sub">인터넷 연결 없음</Txt>
+      <Icon name={conn === 'offline' ? 'WifiOff' : 'ServerOff'} color={c.textSub} size={18} />
+      <Txt v="caption" tone="sub">{conn === 'offline' ? OFFLINE_TEXT : SERVER_TEXT}</Txt>
     </View>
   );
 }

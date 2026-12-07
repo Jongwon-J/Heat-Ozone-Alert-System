@@ -13,7 +13,8 @@ import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { Icon, IconCircle } from '../../components/Icon';
 import { KakaoMap } from '../../components/KakaoMap';
-import { ErrorBox } from '../../components/Notice';
+import { ErrorBox, failText } from '../../components/Notice';
+import { SERVER_TEXT } from '../../api/client';
 import { Screen } from '../../components/Screen';
 import { Badge, ScreenTitle } from '../../components/Section';
 import { Segmented } from '../../components/Segmented';
@@ -136,7 +137,7 @@ export default function MapScreen() {
       <Screen>
         <ScreenTitle title="서울 지도" sub={caption ?? undefined} />
         {toggle}
-        {!st.data && st.error ? <ErrorBox title="지도를 못 불러왔어요" body="인터넷 연결을 확인해 주세요" onRetry={st.reload} /> : null}
+        {!st.data && st.error ? <ErrorBox title={st.error === SERVER_TEXT ? SERVER_TEXT : '지도를 못 불러왔어요'} body={failText(st.error)} server={st.error === SERVER_TEXT} onRetry={st.reload} /> : null}
         {cur && st.data ? (
           <>
             <GuSummary g={cur} data={st.data} onClose={() => setSel(null)} />
