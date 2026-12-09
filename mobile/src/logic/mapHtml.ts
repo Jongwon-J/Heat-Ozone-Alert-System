@@ -18,6 +18,7 @@ export type LatLon = [number, number];
 export type MapPoly = {
   gu: string; rings: LatLon[][]; c: LatLon; fill: string | null; stroke: string; strokeWeight: number; dashed?: boolean;
   icon: StateKey | null; iconColor: string; selected?: boolean;
+  iconBig?: boolean;     // 내 구·고른 구: 흰 원 안 아이콘. 아니면 원 없이 작은 기호(위험한 구마다 하나)
 };
 export type MapPin = { id: number; lat: number; lon: number; label?: string; hi?: boolean; closed?: boolean; selected?: boolean; z?: number };
 export type MapData = {
@@ -70,6 +71,7 @@ html,body,#m{margin:0;padding:0;width:100%;height:100%;background:${C.surface};f
 .tag.sel{background:${C.text}}.tag.sel:after{border-top-color:${C.text}}
 .tag.min{font-size:0;padding:0;width:12px;height:12px}
 .ic{position:relative;width:30px;height:30px;border-radius:50%;background:${C.card};display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px ${SH(0.3)};cursor:pointer;box-sizing:border-box;border:2.5px solid currentColor}
+.ic.sm{width:24px;height:24px;background:transparent;border:0;box-shadow:none;filter:drop-shadow(0 0 1.5px ${C.card}) drop-shadow(0 0 1px ${C.card})}
 .note{padding:4px 8px;border-radius:8px;background:${C.card};color:${C.textSub};font-size:12px;border:1px solid ${C.lineStrong};white-space:nowrap}
 </style></head><body><div id="m"></div><script>
 var RN=window.ReactNativeWebView;
@@ -112,7 +114,7 @@ function draw(d){
    var g=new K.Polygon({map:map,path:r.map(LL),strokeWeight:p.selected?3:p.strokeWeight,strokeColor:p.selected?'${C.text}':p.stroke,strokeOpacity:p.fill?0.9:0.8,
      strokeStyle:p.dashed&&!p.selected?'shortdash':'solid',fillColor:p.fill||'${C.card}',fillOpacity:p.fill?d.polyOpacity:0.01});
    objs.push(g);K.event.addListener(g,'click',function(){send({type:'gu',gu:p.gu});});});
-   if(p.icon)overlay(p.c,'<div class="ic" style="color:'+p.iconColor+'"><svg width="${iconSize.sm}" height="${iconSize.sm}" viewBox="0 0 24 24" fill="none" stroke="'+p.iconColor+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+ICONS[p.icon]+'</svg></div>',function(){send({type:'gu',gu:p.gu});},2);});
+   if(p.icon)overlay(p.c,'<div class="ic'+(p.iconBig?'':' sm')+'" style="color:'+p.iconColor+'"><svg width="${iconSize.sm}" height="${iconSize.sm}" viewBox="0 0 24 24" fill="none" stroke="'+p.iconColor+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+ICONS[p.icon]+'</svg></div>',function(){send({type:'gu',gu:p.gu});},2);});
  if(d.route&&d.route.coords.length>1){var line=new K.Polyline({map:map,path:d.route.coords.map(LL),strokeWeight:6,strokeColor:d.accent,strokeOpacity:.9,strokeStyle:d.route.dashed?'shortdash':'solid'});objs.push(line);
    if(d.route.lead&&d.route.lead.length>1){var ld=new K.Polyline({map:map,path:d.route.lead.map(LL),strokeWeight:4,strokeColor:d.accent,strokeOpacity:.75,strokeStyle:'shortdot'});objs.push(ld);}
    if(d.route.note){var c=d.route.coords,mid=[(c[0][0]+c[c.length-1][0])/2,(c[0][1]+c[c.length-1][1])/2];overlay(mid,'<div class="note">'+d.route.note+'</div>',null,5);}}

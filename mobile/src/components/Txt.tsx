@@ -16,7 +16,8 @@ export function Txt({ v = 'body', tone = 'text', color, style, ...rest }: TextPr
       lineBreakStrategyIOS="hangul-word"
       maxFontSizeMultiplier={v === 'hero' || v === 'num' || v === 'title' ? 1.4 : 2}
       {...rest}
-      style={[T[v], KEEP_ALL, { color: color ?? (tone === 'sub' ? c.textSub : c.text) }, style, font]}
+      // 한 줄 자르기(numberOfLines 1)에는 웹 textWrap을 빼야 한다: text-wrap이 white-space: nowrap을 덮어 두 줄로 꺾인다
+      style={[T[v], rest.numberOfLines === 1 ? null : KEEP_ALL, { color: color ?? (tone === 'sub' ? c.textSub : c.text) }, style, font]}
     />
   );
 }

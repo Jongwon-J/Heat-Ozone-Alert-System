@@ -1,5 +1,6 @@
 /**
  * 지도: 카카오 지도 위 25개 구를 상태색(반투명) + 상태 아이콘으로. 전체/오존/폭염 바꾸기, 범례 다섯 칸(정보 없음 포함).
+ * 처음 화면은 내 위치(데모 중엔 데모 예시 위치)의 구를 가운데로. 위험한 구마다 아이콘 하나(내 구·고른 구만 큰 원, 나머지는 작은 기호).
  * 구를 누르면 확대 + 아래 시트(구 요약·쉼터), 쉼터 핀·행을 누르면 경로(도보: 보행망 최단경로, 차: 카카오 길찾기).
  * 홈 '길찾기'·쉼터 행에서 들어오면(sid 파라미터) 그 쉼터까지 도보 경로를 바로 그린다.
  * 카카오 지도를 못 쓰면 SVG 구 지도로 대신한다.
@@ -40,7 +41,13 @@ const SEOUL_FIT: LatLon[] = [
   [Math.min(...GUS.map((g) => g.bbox[0])), Math.min(...GUS.map((g) => g.bbox[1]))],
   [Math.max(...GUS.map((g) => g.bbox[2])), Math.max(...GUS.map((g) => g.bbox[3]))],
 ];
-
+/** 처음 화면: 내 구 경계 상자를 둘레로 조금 넓혀(이웃 구가 가장자리에 보이게) 가운데에 */
+function homeFit(g: { bbox: number[] }, grow = 0.35): LatLon[] {
+  const [a, b, c, d] = g.bbox;
+  const dy = (c - a) * grow;
+  const dx = (d - b) * grow;
+  return [[a - dy, b - dx], [c + dy, d + dx]];
+}
 /** 좌표가 들어 있는 구(알림 속 쉼터처럼 구를 모를 때). 고리 안팎 판정(ray casting) */
 function guAt(lat: number, lon: number): string | null {
   const inside = (r: LatLon[]) => {
@@ -89,6 +96,8 @@ export default function MapScreen() {
   const warnKnown = st.data?.heat_warning.known !== false;
   const caption = st.data ? measuredCaption(st.data.items, st.data.as_of.slice(0, 10)) : null;
   const me = place.status === 'ok' && place.pos ? ([place.pos.lat, place.pos.lon] as LatLon) : null;
+  // 내 구: 위치(데모 중엔 데모 예시 위치)로 잡힌 구. 위치가 없으면 서울 전체로 연다
+  const myGu = place.status === 'ok' && place.gu ? GUS.find((x) => x.gu === place.gu) ?? null : null;
 
   // 구를 고르면 그 구 쉼터를 불러와 핀으로
   useEffect(() => {
@@ -142,20 +151,21 @@ export default function MapScreen() {
     }
     return {
       // 경로가 있으면 경로, 없으면(차 경로 실패 등) 내 위치와 쉼터, 그다음 구, 서울 전체
-      viewKey: `${pin ? `pin:${pin.id}:${route.mode}:${line ? (line.dashed ? 'd' : 'r') : 'n'}` : g ? `gu:${g.gu}` : 'seoul'}:${sheetH}`,
+      viewKey: `${pin ? `pin:${pin.id}:${route.mode}:${line ? (line.dashed ? 'd' : 'r') : 'n'}` : g ? `gu:${g.gu}` : myGu ? `home:${myGu.gu}` : 'seoul'}:${sheetH}`,
       fit: pin && line ? line.coords
         : pin ? (me ? [me, [pin.lat, pin.lon]] : [[pin.lat - 0.003, pin.lon - 0.004], [pin.lat + 0.003, pin.lon + 0.004]])
-          : g ? [[g.bbox[0], g.bbox[1]], [g.bbox[2], g.bbox[3]]] : SEOUL_FIT,
+          : g ? [[g.bbox[0], g.bbox[1]], [g.bbox[2], g.bbox[3]]] : myGu ? homeFit(myGu) : SEOUL_FIT,
       polys: GUS.map((x) => {
         const k = layerKey(byGu[x.gu], layer, warn, warnKnown);
-        return { gu: x.gu, rings: x.rings, c: x.c, ...polyStyle(k), iconColor: pal[k].fg, selected: x.gu === sel };
+        // 큰 원 아이콘은 내 구·고른 구만, 나머지 위험한 구는 작은 기호 하나(같은 큰 원이 20개씩 반복되지 않게)
+        return { gu: x.gu, rings: x.rings, c: x.c, ...polyStyle(k), iconColor: pal[k].fg, selected: x.gu === sel, iconBig: x.gu === sel || x.gu === myGu?.gu };
       }).filter(() => !pin),      // 경로를 볼 때는 구 색을 빼서 길과 지도 글자가 잘 보이게
       pins: shelters.map((x) => ({ id: x.id, lat: x.lat, lon: x.lon, closed: x.open_now === false, selected: pin?.id === x.id,
         hi: pin?.id === x.id, label: pin?.id === x.id ? shelterName(x.name) : undefined })),
       pad: sel ? [24, 24, sheetH + 24, 24] : [20, 16, 20, 16],
       me, route: line, interactive: true, cluster: !!sel, accent: c.accent, polyOpacity: sel ? mapFillOpacity - 0.15 : mapFillOpacity,
     };
-  }, [sel, pin, route, shelters, byGu, layer, warn, warnKnown, sheetH, me?.[0], me?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sel, pin, route, shelters, byGu, layer, warn, warnKnown, sheetH, me?.[0], me?.[1], myGu?.gu]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cur = sel ? byGu[sel] : undefined;
   // 시트 목록: 서버가 준 거리 순(내 위치 또는 구청 기준)

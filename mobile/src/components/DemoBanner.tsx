@@ -22,7 +22,7 @@ export function DemoBanner() {
     <View style={[styles.bar, { backgroundColor: c.accentSoft }]}>
       <View accessibilityRole="text" accessibilityLabel={`과거 자료 재생 데모 ${key}${date}, ${t}`} style={styles.info}>
         <View style={[styles.pill, { backgroundColor: c.accent }]}><Txt v="caption" color={c.onAccent} style={styles.pillTxt}>데모</Txt></View>
-        <Txt v="caption" color={c.accent} numberOfLines={1} style={{ flexShrink: 1 }}>{`${key}${date} ${t}`}</Txt>
+        <Txt v="caption" color={c.accent} numberOfLines={2} style={{ flexShrink: 1 }}>{`${key}${date} ${t}`}</Txt>
       </View>
       {d.running ? (
         <View style={styles.ctrls}>

@@ -1,11 +1,12 @@
 /**
  * 쉼터: 맨 위 '현재 위치: OO동 · N분 전 확인' + 위치 새로고침. 도보/차, 거리 순(닫힌 곳도 자리 그대로, 흐리게 + '닫힘').
- * 카드 오른쪽에 '도보 4분 · 320m'를 크게, 아래 파란 '길찾기' 주 버튼(이 화면의 주된 일). 다른 지도 앱은 '…' 또는 길찾기 길게 누르기.
+ * 쉼터들은 카드 하나 안에 구분선으로 묶은 목록(쉼터마다 카드를 따로 두지 않음). 행 오른쪽에 '도보 4분 · 320m'를 크게,
+ * 아래 파란 '길찾기' 주 버튼(이 화면의 주된 일). 다른 지도 앱은 '…' 또는 길찾기 길게 누르기. 필터 칩은 한 줄 가로 스크롤.
  * 위치를 못 쓰거나 서울 밖이면 구별 목록. 연결이 끊기면 저장해 둔 목록을 직선거리로.
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { api } from '../../api/endpoints';
 import type { ByGuResponse, NearestResponse, Shelter, TravelMode } from '../../api/types';
 import { Button } from '../../components/Button';
@@ -25,7 +26,7 @@ import { usePlace } from '../../state/place';
 import { chooseRouteApp, openRoute } from '../../state/route';
 import { useSettings } from '../../state/settings';
 import { filterShelters, loadAllShelters, nearestOffline } from '../../state/shelterCache';
-import { iconSize, radii, space, touch, useTheme } from '../../theme';
+import { cardPad, iconSize, radii, screenPad, space, stroke, touch, useTheme } from '../../theme';
 
 type Phase = 'locating' | 'loading' | 'ready' | 'denied' | 'byGu' | 'offline' | 'error' | 'outside';
 type Opts = { relocate?: boolean; m?: TravelMode; indoor?: boolean; worker?: boolean };
@@ -199,11 +200,12 @@ export default function Shelters() {
       </View>
 
       <Segmented label="이동 수단" value={mode} onChange={(m) => change({ m })} items={TRAVEL_ITEMS} />
-      <View style={styles.toggles}>
+      {/* 필터 칩은 한 줄(가로로 밀기): 위쪽 조작이 두 줄로 늘어나 첫 쉼터를 밀어내지 않게 */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.toggles}>
         <Toggle label="지금 열린 곳만" on={openOnly} onPress={() => setOpenOnly(!openOnly)} />
         <Toggle label="실내만" on={indoorOnly} onPress={() => change({ indoor: !indoorOnly })} />
         <Toggle label="이동노동자 쉼터" on={workerOnly} onPress={() => change({ worker: !workerOnly })} />
-      </View>
+      </ScrollView>
 
       {(phase === 'locating' || phase === 'loading') && !res ? <Txt v="bodyLg" tone="sub">가까운 쉼터를 찾는 중…</Txt> : null}
 
@@ -234,7 +236,7 @@ export default function Shelters() {
             {meta?.mode !== 'demo' ? <Button small label="다른 구" onPress={() => setPicker(true)} /> : null}
           </View>
           {phase === 'byGu' ? <Button icon="LocateFixed" label="내 주변으로 돌아가기" onPress={() => { latest.current.phase = 'locating'; load({ relocate: true }); }} /> : null}
-          <View>{shown.map((it) => <Row key={it.id} it={it} mode={mode} origin={pos} hideTime={!origin} straight={it.straight} same={same(it)} />)}</View>
+          <List>{shown.map((it, i) => <Row key={it.id} it={it} mode={mode} origin={pos} hideTime={!origin} straight={it.straight} same={same(it)} last={i === shown.length - 1} />)}</List>
           {guList.length > shown.length ? <Button label={`나머지 ${guList.length - shown.length}곳 더 보기`} onPress={() => setShowAll(true)} /> : null}
         </View>
       ) : null}
@@ -242,7 +244,7 @@ export default function Shelters() {
       {phase === 'offline' ? (
         <View>
           <Txt tone="sub" style={{ marginBottom: space.sm }}>{conn === 'offline' ? '인터넷이 끊겨 저장된 목록을 직선거리 순으로 보여요' : '서버에 연결할 수 없어 저장된 목록을 직선거리 순으로 보여요'}</Txt>
-          {list.map((it) => <Row key={it.id} it={it} mode={mode} origin={pos} straight same={same(it)} />)}
+          <List>{list.map((it, i) => <Row key={it.id} it={it} mode={mode} origin={pos} straight same={same(it)} last={i === list.length - 1} />)}</List>
         </View>
       ) : null}
 
@@ -251,7 +253,7 @@ export default function Shelters() {
           {res.approximate_cell ? <Txt tone="sub" style={styles.note}>바로 옆에 길 정보가 없어 가까운 길 기준으로 쟀어요</Txt> : null}
           {res.fallback_straight ? <Txt tone="sub" style={styles.note}>조건에 맞는 쉼터가 가까이 없어 직선거리로 쟀어요</Txt> : null}
           {near.length === 0 ? <Txt v="bodyLg">{openOnly && res.items.length ? '가까운 쉼터가 지금 모두 닫혀 있어요' : '조건에 맞는 쉼터가 없어요'}</Txt> : null}
-          {near.map((it) => <Row key={it.id} it={it} mode={mode} origin={pos} straight={res.fallback_straight} same={same(it)} />)}
+          {near.length ? <List>{near.map((it, i) => <Row key={it.id} it={it} mode={mode} origin={pos} straight={res.fallback_straight} same={same(it)} last={i === near.length - 1} />)}</List> : null}
         </View>
       ) : null}
 
@@ -267,8 +269,13 @@ export default function Shelters() {
   );
 }
 
-function Row({ it, mode, origin, straight, hideTime, same }: {
-  it: Shelter; mode: TravelMode; origin: { lat: number; lon: number } | null; straight?: boolean; hideTime?: boolean; same?: boolean;
+/** 쉼터 묶음: 흰 카드 하나 안에 행을 구분선으로(Everything's a Card 피하기) */
+function List({ children }: { children: React.ReactNode }) {
+  return <Card pad={0}>{children}</Card>;
+}
+
+function Row({ it, mode, origin, straight, hideTime, same, last }: {
+  it: Shelter; mode: TravelMode; origin: { lat: number; lon: number } | null; straight?: boolean; hideTime?: boolean; same?: boolean; last?: boolean;
 }) {
   const { c } = useTheme();
   const t = travelMain(it, mode, straight);
@@ -278,7 +285,7 @@ function Row({ it, mode, origin, straight, hideTime, same }: {
   const dist = !t.distanceOnly && it.distance_m != null ? distanceText(it.distance_m) : null;
   const more = () => chooseRouteApp(it, origin, mode);
   return (
-    <Card style={styles.row}>
+    <View style={[styles.row, !last && { borderBottomWidth: stroke.divider, borderBottomColor: c.line }]}>
       <View accessible accessibilityLabel={`${shelterName(it.name)}${closed ? ', 지금 닫힘' : ''}${hideTime ? '' : `, ${t.main}${dist ? ` ${dist}` : ''}`}${same ? ', 같은 건물에 다른 쉼터 있음' : ''}, ${meta}, ${hoursText(it.hours)}`}
         style={styles.rowTop}>
         {/* 닫힌 곳: 이름·시간을 회색으로(배지는 읽히게 흐리지 않음) */}
@@ -299,7 +306,7 @@ function Row({ it, mode, origin, straight, hideTime, same }: {
           </View>
         ) : null}
       </View>
-      <View style={[styles.rowBottom, { borderTopColor: c.line }]}>
+      <View style={styles.rowBottom}>
         <Txt v="caption" tone="sub" numberOfLines={1} style={{ flex: 1 }}>{addr ?? '주소 준비 중'}</Txt>
         <Pressable accessibilityRole="button" accessibilityLabel={`${it.name}, 다른 지도 앱으로 길찾기`} onPress={more} style={styles.moreBtn}>
           <Icon name="Ellipsis" color={c.textSub} size={iconSize.md} />
@@ -307,20 +314,21 @@ function Row({ it, mode, origin, straight, hideTime, same }: {
         <Button small kind="primary" icon="Navigation" label="길찾기" a11yLabel={`${it.name} ${MODE_LABEL[mode]} 길찾기`} a11yHint="카카오맵으로 열어요. 길게 누르면 다른 지도 앱"
           onPress={() => openRoute(it, origin, mode)} onLongPress={more} />
       </View>
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   locRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: -space.sm },
   refresh: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 36, paddingHorizontal: space.md, borderRadius: radii.pill, borderWidth: 1 },
-  toggles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  chipScroll: { flexGrow: 0, marginHorizontal: -screenPad },
+  toggles: { flexDirection: 'row', gap: space.sm, paddingHorizontal: screenPad },
   guRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   note: { marginBottom: space.sm },
-  row: { gap: space.md, marginBottom: space.md },
+  row: { gap: space.sm, paddingHorizontal: cardPad, paddingTop: space.lg, paddingBottom: space.sm },
   rowTop: { flexDirection: 'row', gap: space.md },
   badges: { flexDirection: 'row', gap: space.xs },
   time: { alignItems: 'flex-end', minWidth: 72 },
-  rowBottom: { flexDirection: 'row', alignItems: 'center', gap: space.xs, borderTopWidth: 1, paddingTop: space.sm, minHeight: touch },
+  rowBottom: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: touch },
   moreBtn: { width: touch, height: touch, alignItems: 'center', justifyContent: 'center' },
 });
