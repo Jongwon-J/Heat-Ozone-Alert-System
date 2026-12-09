@@ -10,6 +10,6 @@
 - 숫자, 날짜, 출처, 근거를 지어내지 않는다. 확인하지 못한 것은 확인하지 못했다고 적는다.
 
 ## 앱 "쉼표" 실행
-- 서버(데모): `cd server && APP_DATA_MODE=demo .venv/bin/uvicorn app.main:app --host :: --port 8000 --no-access-log`
-- 폰: `cd mobile && npx expo start --tunnel` → QR (Metro 가 /v1/* 를 127.0.0.1:8000 으로 전달)
+- 서버(데모): `cd server && APP_DATA_MODE=demo .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log`
+- 폰: `cd mobile && npx expo start --tunnel` → QR (Metro 가 /v1/* 를 127.0.0.1:8000 으로 전달하므로 서버는 반드시 --host 0.0.0.0 으로 켠다. --host :: 로 켜면 IPv4(127.0.0.1) 연결을 받지 않아 폰에서 "서버에 연결할 수 없어요"가 뜬다)
 - 작업 중 띄운 서버·터널은 끝나면 반드시 끈다(포트 8000 충돌 방지).
