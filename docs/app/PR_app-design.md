@@ -70,7 +70,8 @@ GitHub Desktop에서 **Create Pull Request** 화면에 아래 제목과 본문�
 - 모바일 `jest`: 23 passed
 
 ## 확인 방법
-1. 서버를 데모 모드로 켠다: `cd server && APP_DATA_MODE=demo .venv/bin/uvicorn app.main:app --host :: --port 8000 --no-access-log`
+1. 서버를 데모 모드로 켠다: `cd server && APP_DATA_MODE=demo .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log`
+   - 반드시 `--host 0.0.0.0`. `--host ::`로 켜면 IPv4(127.0.0.1) 연결을 받지 않아, Metro가 `/v1` 요청을 넘기지 못해 폰에서 서버에 연결되지 않는다.
 2. `curl localhost:8000/v1/meta`가 `"mode":"demo"`인지 확인한다.
 3. 데모 묶음이 없으면 `docs/app/README_app.md` 1절 명령으로 만든다(데모 B는 `--warning "0:경보" --warning-prev 경보`).
 4. `cd mobile && npx expo start --tunnel` → 폰 Expo Go로 QR을 찍는다. 알림 권한은 **허용**.
