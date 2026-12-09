@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { routeLinks } from '../deeplink';
 import { takeNew } from '../events';
-import { ago, clockOf, demoDateText, feelsLike, isAlertState, measuredAt } from '../status';
+import { ago, clockOf, demoDateText, escalatedToAlert, feelsLike, isAlertState, measuredAt } from '../status';
 import { distanceText, hoursText, shelterName, travelMain, travelNote } from '../travel';
 import type { AppEvent } from '../../api/types';
 
@@ -10,6 +10,17 @@ const ev = (id: string): AppEvent => ({ id, kind: 'issue', gu: '강서구', titl
 describe('상태 문구', () => {
   it('경보 상태는 사각지대·복합만', () => {
     expect(['safe', 'heat', 'blind', 'compound', 'unknown'].map((s) => isAlertState(s as never))).toEqual([false, false, true, true, false]);
+  });
+  it('햅틱은 같은 구에서 경보로 올라갈 때만', () => {
+    const g = (state: string, gu = '강남구') => ({ gu, state: state as never });
+    expect(escalatedToAlert(g('safe'), g('compound'))).toBe(true);
+    expect(escalatedToAlert(g('heat'), g('compound'))).toBe(true);
+    expect(escalatedToAlert(g('safe'), g('blind'))).toBe(true);
+    expect(escalatedToAlert(null, g('compound'))).toBe(false);            // 처음 불러옴
+    expect(escalatedToAlert(g('safe', '강서구'), g('compound'))).toBe(false); // 구가 바뀜
+    expect(escalatedToAlert(g('blind'), g('compound'))).toBe(false);      // 경보끼리
+    expect(escalatedToAlert(g('compound'), g('safe'))).toBe(false);       // 내려감
+    expect(escalatedToAlert(g('safe'), g('heat'))).toBe(false);           // 폭염 특보만은 경보 아님
   });
   it('측정 시각·경과·체감', () => {
     expect(measuredAt(13)).toBe('13시 측정');

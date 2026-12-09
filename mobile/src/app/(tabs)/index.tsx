@@ -2,11 +2,13 @@
  * 홈: 맨 위 현재 구·갱신 시각 → 상태 카드(큰 상태 이름 + 오존·체감온도·폭염특보 숫자 3칸) → 가까운 쉼터 지도 → 내일 예보.
  * 위험 상태면 상태 카드 전체가 위험색. 오늘 측정값이 없으면 마지막 값과 시각을 '지난 값'으로(판정에는 안 씀).
  */
+import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { api } from '../../api/endpoints';
 import type { GuStatus, Shelter, StatusResponse, Tomorrow } from '../../api/types';
+import type { StateKey } from '../../theme';
 import { Button } from '../../components/Button';
 import { PlaceBar } from '../../components/PlaceBar';
 import { Card } from '../../components/Card';
@@ -17,7 +19,7 @@ import { Screen } from '../../components/Screen';
 import { Badge } from '../../components/Section';
 import { NearbyMap, type Highlight } from '../../components/NearbyMap';
 import { Txt } from '../../components/Txt';
-import { clockOf, isAlertState, STATE_ICON } from '../../logic/status';
+import { clockOf, escalatedToAlert, isAlertState, STATE_ICON } from '../../logic/status';
 import { useCachedFetch } from '../../state/cache';
 import { useLive } from '../../state/live';
 import { supported } from '../../state/notifications';
@@ -89,12 +91,19 @@ function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening,
   const danger = state !== 'safe' && state !== 'unknown';      // 위험 상태면 상태 카드 전체를 위험색으로
   const [near, setNear] = useState<{ items: Shelter[]; status: 'none' | 'loading' | 'ready' | 'error' }>({ items: [], status: 'none' });
   const [detail, setDetail] = useState(false);
-  const prevState = useRef<string | null>(null);
+  const prevState = useRef<{ gu: string; state: StateKey } | null>(null);
 
   useEffect(() => {
-    if (item && prevState.current && prevState.current !== item.state) AccessibilityInfo.announceForAccessibility(`${s.gu} ${item.state_label}. ${item.subline}`);
-    prevState.current = item?.state ?? null;
-  }, [item?.state]); // eslint-disable-line react-hooks/exhaustive-deps
+    const prev = prevState.current;
+    if (item && prev && prev.state !== item.state) AccessibilityInfo.announceForAccessibility(`${s.gu} ${item.state_label}. ${item.subline}`);
+    // 같은 구가 경보(사각지대·복합)로 올라가는 순간 한 번: 카드 색 전환이 시작되는 렌더와 같은 때.
+    // 햅틱은 보조 신호일 뿐(꺼진 폰·안드로이드 일부는 무음) — 색·아이콘·글자·낭독이 그대로 전달한다.
+    if (item && process.env.EXPO_OS !== 'web' && escalatedToAlert(prev, item)) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+    }
+    // 잠깐 값이 비어도(다시 불러오는 중) 지난 상태를 지우지 않는다. 구가 바뀐 것은 escalatedToAlert가 거른다.
+    if (item) prevState.current = { gu: item.gu, state: item.state };
+  }, [item?.gu, item?.state]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 가까운 쉼터: 위치가 잡히면 도보 기준으로 한 번(좌표는 요청 본문으로만)
   const pos = place.pos && place.status === 'ok' ? place.pos : null;
@@ -183,7 +192,7 @@ function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening,
       {!prevEvening && !data && st.error ? <ErrorBox big title={st.error === SERVER_TEXT ? SERVER_TEXT : '지금 상태를 못 불러왔어요'} body={failText(st.error)} server={st.error === SERVER_TEXT} onRetry={st.reload} /> : null}
 
       {!prevEvening && item && data ? (
-        <Card bg={danger ? tone.solid : undefined} style={{ gap: space.lg }}>
+        <Card bg={danger ? tone.solid : undefined} colorTransition style={{ gap: space.lg }}>
           <View accessible accessibilityRole="summary" accessibilityLiveRegion="polite"
             accessibilityLabel={`${s.gu} ${item.state_label}. ${item.subline}`} style={styles.stateHead}>
             <IconCircle name={STATE_ICON[state]} color={danger ? tone.onSolid : tone.fg} bg={danger ? c.onSolidCircle : tone.soft} size={52} />

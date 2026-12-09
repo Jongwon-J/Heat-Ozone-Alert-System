@@ -3,6 +3,14 @@ import type { StateKey } from '../theme/colors';
 export const ALERT_STATES: StateKey[] = ['blind', 'compound'];
 export const isAlertState = (s: StateKey) => ALERT_STATES.includes(s);
 
+/**
+ * 같은 구에서 상태가 '경보 아님 → 경보(사각지대·복합)'로 올라갈 때만 true. 홈 상태 카드 햅틱에 쓴다.
+ * 처음 불러올 때(prev 없음)·구가 바뀔 때·경보끼리 바뀔 때·내려갈 때는 울리지 않는다.
+ */
+export function escalatedToAlert(prev: { gu: string; state: StateKey } | null, next: { gu: string; state: StateKey }): boolean {
+  return !!prev && prev.gu === next.gu && !isAlertState(prev.state) && isAlertState(next.state);
+}
+
 /** 상태 → 라인 아이콘 이름(색만으로 전달하지 않기 위해 아이콘·글자를 함께 쓴다) */
 export const STATE_ICON: Record<StateKey, 'CircleCheck' | 'Thermometer' | 'TriangleAlert' | 'OctagonAlert' | 'CircleHelp'> = {
   safe: 'CircleCheck',
