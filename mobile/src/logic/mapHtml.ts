@@ -34,6 +34,7 @@ export type MapData = {
   cluster?: boolean;                     // 쉼터 핀을 묶음(확대하면 펼쳐짐)
   interactive?: boolean;
   pad?: [number, number, number, number];   // 위·오른쪽·아래·왼쪽 여백(px): 아래 시트가 가리는 만큼
+  fill?: boolean;                        // fit 범위가 지도를 채우게(지도 확대가 2배 단위라 한 단계씩 더 확대해 70% 이상 차게)
   accent: string;
   polyOpacity: number;
 };
@@ -92,7 +93,10 @@ function fitView(d){if(!map||!d)return;map.relayout();
      var mx=(a.x+c.x)/2,my=(a.y+c.y)/2,tx=(P[3]+W-P[1])/2,ty=(P[0]+H-P[2])/2;
      map.setCenter(pr.coordsFromContainerPoint(new K.Point(W/2+(mx-tx),H/2+(my-ty))));}
    place();
-   for(var i=0;i<3;i++){var lv=map.getLevel();if(lv<=1)break;map.setLevel(lv-1);place();if(!fits()){map.setLevel(lv);place();break;}}}
+   for(var i=0;i<3;i++){var lv=map.getLevel();if(lv<=1)break;map.setLevel(lv-1);place();if(!fits()){map.setLevel(lv);place();break;}}
+   /* fill: 범위가 지도 가로·세로 어느 쪽으로도 70%를 못 채우면 한 단계 더(가장자리는 조금 잘려도 내 구가 화면을 채움) */
+   if(d.fill)for(var k=0;k<2;k++){var pr2=map.getProjection(),a2=pr2.containerPointFromCoords(sw),c2=pr2.containerPointFromCoords(ne);
+     if((c2.x-a2.x)>=(W-P[1]-P[3])*0.7||(a2.y-c2.y)>=(H-P[0]-P[2])*0.7||map.getLevel()<=1)break;map.setLevel(map.getLevel()-1);place();}}
  else if(d.center){map.setLevel(d.level||5);map.setCenter(LL(d.center));}}
 window.addEventListener('resize',function(){fitView(lastFit);setTimeout(declutter,60);});
 function LL(p){return new K.LatLng(p[0],p[1]);}

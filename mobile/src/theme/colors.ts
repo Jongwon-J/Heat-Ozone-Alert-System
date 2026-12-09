@@ -27,7 +27,7 @@ export const neutral = {
   textSub: '#556170',
   line: '#E3E8EF',        // 구분선
   lineStrong: '#C3CCD7',  // 입력·선택 안 된 칸 테두리
-  accent: '#1F5FD6',      // 강조색(파랑) 하나
+  accent: '#1A4FB8',      // 강조색(파랑) 하나. 주 버튼 흰 글자 7:1 이상(햇빛 아래, 7.36:1). 전 #1F5FD6(5.73:1)
   accentSoft: '#E8F0FD',  // 선택 상태 바탕
   onAccent: '#FFFFFF',
   disabled: '#8A94A3',

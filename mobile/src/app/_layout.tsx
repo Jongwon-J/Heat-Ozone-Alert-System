@@ -2,6 +2,7 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LiveProvider, useColdStartNotification } from '../state/live';
 import { PlaceProvider } from '../state/place';
@@ -30,6 +31,8 @@ export default function Root() {
   }, []);
   if (!loaded && !error && !waited) return null;
   return (
+    // 알림 배너 위로 밀어 닫기(gesture-handler)가 동작하려면 앱 전체를 감싸야 한다
+    <GestureHandlerRootView style={{ flex: 1 }}>
     <SafeAreaProvider>
       <ThemeScope fonts={loaded && !error}>
         <SettingsProvider>
@@ -42,5 +45,6 @@ export default function Root() {
         </SettingsProvider>
       </ThemeScope>
     </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

@@ -29,9 +29,10 @@ export function chooseRouteApp(it: Pick<Shelter, 'lat' | 'lon' | 'name' | 'addre
 }
 
 /**
- * 앱 안 길찾기: 지도 탭을 열고 그 쉼터까지 도보 경로를 바로 그린다(홈 쉼터 버튼·행, 알림 배너로 들어온 홈에서).
+ * 앱 안 길찾기: 지도 탭을 열고 그 쉼터까지 도보 경로를 바로 그린다(홈 쉼터 버튼·행, 알림 배너·알림 누르기).
+ * 이렇게 들어온 경로 화면의 '<'와 뒤로 가기는 홈으로 간다(탭 backBehavior: firstRoute).
  * 구를 모르면 지도가 좌표로 구를 찾는다. 서버에는 지금처럼 내 칸 번호와 쉼터 번호만 간다.
  */
-export function showRoute(it: { id: number; lat: number; lon: number; gu?: string | null }) {
-  router.push({ pathname: '/map', params: { sid: String(it.id), slat: String(it.lat), slon: String(it.lon), ...(it.gu ? { sgu: it.gu } : {}) } });
+export function showRoute(it: { id: number; lat: number; lon: number; gu?: string | null }, from: 'home' | 'alert' = 'home') {
+  router.navigate({ pathname: '/map', params: { sid: String(it.id), slat: String(it.lat), slon: String(it.lon), from, ...(it.gu ? { sgu: it.gu } : {}) } });
 }

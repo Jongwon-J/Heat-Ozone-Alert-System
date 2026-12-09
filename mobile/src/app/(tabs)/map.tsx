@@ -5,8 +5,8 @@
  * 홈 '길찾기'·쉼터 행에서 들어오면(sid 파라미터) 그 쉼터까지 도보 경로를 바로 그린다.
  * 카카오 지도를 못 쓰면 SVG 구 지도로 대신한다.
  */
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { api } from '../../api/endpoints';
 import type { ByGuResponse, GuStatus, RouteResponse, Shelter, StatusResponse, TravelMode } from '../../api/types';
@@ -41,8 +41,8 @@ const SEOUL_FIT: LatLon[] = [
   [Math.min(...GUS.map((g) => g.bbox[0])), Math.min(...GUS.map((g) => g.bbox[1]))],
   [Math.max(...GUS.map((g) => g.bbox[2])), Math.max(...GUS.map((g) => g.bbox[3]))],
 ];
-/** 처음 화면: 내 구 경계 상자를 둘레로 조금 넓혀(이웃 구가 가장자리에 보이게) 가운데에 */
-function homeFit(g: { bbox: number[] }, grow = 0.35): LatLon[] {
+/** 처음 화면: 내 구 경계 상자가 지도를 채우게(아주 조금만 넓혀 경계선이 가장자리에 붙지 않게) */
+function homeFit(g: { bbox: number[] }, grow = 0.04): LatLon[] {
   const [a, b, c, d] = g.bbox;
   const dy = (c - a) * grow;
   const dx = (d - b) * grow;
@@ -77,14 +77,27 @@ export default function MapScreen() {
   const [failed, setFailed] = useState(false);
   const [sheetH, setSheetH] = useState(0);
   const [origin, setOrigin] = useState<ByGuResponse['origin']>(null);
+  // 홈·알림에서 들어온 경로는 탭을 떠나면(뒤로 가기 포함) 접는다: 다음에 지도 탭을 열면 처음 화면
+  const entryRef = useRef<string | null>(null);
+  useFocusEffect(useCallback(() => () => {
+    if (!entryRef.current) return;
+    entryRef.current = null;
+    setEntry(null);
+    setPin(null);
+    setSel(null);
+  }, []));
   // 홈·쉼터 행에서 넘어온 '이 쉼터까지 길찾기'. 그 구 쉼터를 받은 뒤 경로를 그린다
-  const params = useLocalSearchParams<{ sid?: string; slat?: string; slon?: string; sgu?: string }>();
+  const params = useLocalSearchParams<{ sid?: string; slat?: string; slon?: string; sgu?: string; from?: string }>();
   const [want, setWant] = useState<number | null>(null);
+  // 홈·알림에서 경로로 바로 들어왔는지: 그렇다면 경로 시트의 '<'는 구 요약이 아니라 홈으로
+  const [entry, setEntry] = useState<string | null>(null);
   useEffect(() => {
     if (!params.sid) return;
     const gu = params.sgu || guAt(Number(params.slat), Number(params.slon));
-    router.setParams({ sid: undefined, slat: undefined, slon: undefined, sgu: undefined });
+    router.setParams({ sid: undefined, slat: undefined, slon: undefined, sgu: undefined, from: undefined });
     if (!gu) return;
+    setEntry(params.from ?? 'home');
+    entryRef.current = params.from ?? 'home';
     setWant(Number(params.sid));
     setSel(gu);
   }, [params.sid]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -136,6 +149,8 @@ export default function MapScreen() {
   const pickPin = (id: number) => {
     const it = shelters.find((x) => x.id === id);
     if (!it) return;
+    setEntry(null);
+    entryRef.current = null;
     setPin(it);
     loadRoute(it, route.mode);
   };
@@ -163,6 +178,7 @@ export default function MapScreen() {
       pins: shelters.map((x) => ({ id: x.id, lat: x.lat, lon: x.lon, closed: x.open_now === false, selected: pin?.id === x.id,
         hi: pin?.id === x.id, label: pin?.id === x.id ? shelterName(x.name) : undefined })),
       pad: sel ? [24, 24, sheetH + 24, 24] : [20, 16, 20, 16],
+      fill: !pin && !g && !!myGu,      // 처음 화면: 내 구가 지도를 채우게
       me, route: line, interactive: true, cluster: !!sel, accent: c.accent, polyOpacity: sel ? mapFillOpacity - 0.15 : mapFillOpacity,
     };
   }, [sel, pin, route, shelters, byGu, layer, warn, warnKnown, sheetH, me?.[0], me?.[1], myGu?.gu]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -212,7 +228,15 @@ export default function MapScreen() {
         {sel && st.data ? (
           <View style={[styles.sheet, { backgroundColor: c.card }, shadow]} onLayout={(e) => setSheetH(Math.round(e.nativeEvent.layout.height))}>
             {pin ? (
-              <PinSheet it={pin} route={route} hasPos={!!place.cell} onBack={() => setPin(null)}
+              <PinSheet it={pin} route={route} hasPos={!!place.cell} home={!!entry}
+                onBack={() => {
+                  if (!entry) return setPin(null);
+                  // 홈·알림에서 들어온 경로: 홈으로 돌아가고 지도는 처음 화면으로
+                  setEntry(null);
+                  setPin(null);
+                  setSel(null);
+                  router.navigate('/');
+                }}
                 onMode={(m) => loadRoute(pin, m)} onOpen={() => openRoute(pin, place.pos, route.mode)} />
             ) : cur ? (
               <>
@@ -290,8 +314,8 @@ function GuSummary({ g, data, onClose, flat }: { g: GuStatus; data: StatusRespon
   return flat ? body : <Card>{body}</Card>;
 }
 
-function PinSheet({ it, route, hasPos, onBack, onMode, onOpen }: {
-  it: Shelter; route: RouteState; hasPos: boolean; onBack: () => void; onMode: (m: TravelMode) => void; onOpen: () => void;
+function PinSheet({ it, route, hasPos, home, onBack, onMode, onOpen }: {
+  it: Shelter; route: RouteState; hasPos: boolean; home?: boolean; onBack: () => void; onMode: (m: TravelMode) => void; onOpen: () => void;
 }) {
   const { c } = useTheme();
   const r = route.r;
@@ -304,7 +328,7 @@ function PinSheet({ it, route, hasPos, onBack, onMode, onOpen }: {
   return (
     <View style={{ gap: space.sm }}>
       <View style={styles.sumHead}>
-        <Pressable accessibilityRole="button" accessibilityLabel="구 요약으로" onPress={onBack} style={styles.close}>
+        <Pressable accessibilityRole="button" accessibilityLabel={home ? '홈으로' : '구 요약으로'} onPress={onBack} style={styles.close}>
           <Icon name="ChevronLeft" color={c.text} size={iconSize.md} />
         </Pressable>
         <View style={{ flex: 1 }}>

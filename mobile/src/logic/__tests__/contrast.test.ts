@@ -45,3 +45,10 @@ describe('햇빛 아래 위험색 카드(7:1)', () => {
     }
   });
 });
+
+describe('주 버튼(파랑) 7:1', () => {
+  it('파랑 주 버튼 위 흰 글자, 흰 카드 위 파랑 글자(선택 바탕 위 파랑은 위 AA 검사)', () => {
+    expect(ratio(neutral.onAccent, neutral.accent)).toBeGreaterThanOrEqual(7);
+    expect(ratio(neutral.accent, neutral.card)).toBeGreaterThanOrEqual(7);
+  });
+});

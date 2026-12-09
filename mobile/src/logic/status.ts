@@ -55,3 +55,18 @@ export function demoDateText(d: string): string {
   const w = new Date(Date.UTC(y, m - 1, day)).getUTCDay();
   return `${y}년 ${m}월 ${day}일(${WD[w]})`;
 }
+
+/**
+ * 홈 버튼에 '알림 속 쉼터'를 쓸 수 있는지. 아니면 '가장 가까운 쉼터'로 돌아간다.
+ * - 지금 보는 구의 발령에서 온 쉼터이고, 그 구가 아직 경보(위험) 상태일 것(해제되면 지움)
+ * - 내 위치에서 2km 이내(다른 동네 예시 알림은 쓰지 않음)
+ * - 지금 닫힌 곳이 아닐 것(쉼터 목록에서 '지금 닫힘'으로 확인된 경우)
+ */
+export function alertShelterValid(
+  sh: { gu: string; lat: number; lon: number } | null,
+  now: { gu: string | null; danger: boolean; pos: { lat: number; lon: number } | null; openNow?: boolean | null },
+): boolean {
+  if (!sh || !now.danger || sh.gu !== now.gu) return false;
+  if (now.pos && Math.hypot((sh.lat - now.pos.lat) * 111, (sh.lon - now.pos.lon) * 88.4) > 2) return false;
+  return now.openNow !== false;
+}

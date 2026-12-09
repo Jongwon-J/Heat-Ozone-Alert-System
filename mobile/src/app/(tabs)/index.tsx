@@ -21,7 +21,7 @@ import { Badge } from '../../components/Section';
 import { NearbyMap, type Highlight } from '../../components/NearbyMap';
 import { NearestAction, type NearestTarget } from '../../components/NearestAction';
 import { Txt } from '../../components/Txt';
-import { clockOf, escalatedToAlert, isAlertState, STATE_ICON } from '../../logic/status';
+import { alertShelterValid, clockOf, escalatedToAlert, isAlertState, STATE_ICON } from '../../logic/status';
 import { useCachedFetch } from '../../state/cache';
 import { useLive } from '../../state/live';
 import { supported } from '../../state/notifications';
@@ -35,8 +35,7 @@ type Tm = ReturnType<typeof useCachedFetch<Tomorrow>>;
 export default function Home() {
   const { s } = useSettings();
   const { tick, meta, dataKey } = useLive();
-  const { focus, sid, sname, slat, slon } = useLocalSearchParams<{ focus?: string; sid?: string; sname?: string; slat?: string; slon?: string }>();
-  const [highlight, setHighlight] = useState<Highlight>(null);
+  const { focus } = useLocalSearchParams<{ focus?: string }>();
   const demoRunning = !!meta?.demo?.running && meta.demo.phase !== 'ended';
   // 저장값 이름에 데모 날짜/실서비스를 넣는다: 실제 현재 시각 값(예: '예보 기간 아님')이 데모 화면에 섞이지 않게
   const st = useCachedFetch<StatusResponse>(s.gu && dataKey ? `status:${s.gu}:${dataKey}` : null, () => api.status(s.gu!), demoRunning ? tick : Math.floor(tick / 5));
@@ -57,33 +56,26 @@ export default function Home() {
       setFocusT(true);
       router.setParams({ focus: undefined });
     }
-    // 발령 알림을 눌러 들어오면: 알림 속 쉼터를 지도 카드에서 강조
-    if (focus === 'shelter') {
-      setFocusT(false);
-      setHighlight(sid && slat && slon ? { id: Number(sid), name: sname ?? '', lat: Number(slat), lon: Number(slon) } : null);
-      router.setParams({ focus: undefined, sid: undefined, sname: undefined, slat: undefined, slon: undefined });
-    }
   }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (alert) setFocusT(false);
   }, [alert]);
   return (
     <>
-      <HomeBody st={st} tm={tm} item={item} picker={picker} setPicker={setPicker} focusTomorrow={focusT} highlight={highlight}
+      <HomeBody st={st} tm={tm} item={item} picker={picker} setPicker={setPicker} focusTomorrow={focusT}
         prevEvening={meta?.demo?.running === true && meta.demo.phase === 'prev_evening'} />
     </>
   );
 }
 
-function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening, highlight }: {
+function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening }: {
   st: St; tm: Tm; item: GuStatus | undefined; picker: boolean; setPicker: (v: boolean) => void; focusTomorrow: boolean; prevEvening: boolean;
-  highlight: Highlight;
 }) {
   const onPickGu = () => setPicker(true);
   const place = usePlace();
   const { c, s: pal } = useTheme();
   const { s } = useSettings();
-  const { notifPerm, meta } = useLive();
+  const { notifPerm, meta, alertShelter } = useLive();
   // 데모: 가상 시각의 '시'가 바뀌면 쉼터 열림·닫힘을 다시 받는다
   const demoHour = meta?.demo?.running ? meta.now.slice(0, 13) : '';
   const example = !!meta?.demo?.running && !!meta.demo.scenario?.prev_evening_example;
@@ -173,10 +165,11 @@ function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening,
   const ozWhen = oz?.label_hour != null ? `${oz.date && today && oz.date < today ? '어제 ' : ''}${oz.label_hour}시 기준` : null;
   const onSolid = danger ? tone.onSolid : c.text;
   const onSub = danger ? tone.onSolidSub : c.textSub;
-  // 지금 할 일: 알림으로 들어왔으면 알림 속 쉼터, 아니면 가장 가까운 쉼터(도보)
-  // 내 위치에서 2km 넘게 떨어진 알림 속 쉼터(다른 동네 예시 알림)는 쓰지 않는다(지도 카드와 같은 기준)
-  const hl = highlight && (!pos || Math.hypot((highlight.lat - pos.lat) * 111, (highlight.lon - pos.lon) * 88.4) <= 2) ? highlight : null;
-  const target: NearestTarget | undefined = (hl && near.items.find((x) => x.id === hl.id)) || hl || near.items[0];
+  // 지금 할 일: 발령 알림 속 쉼터가 아직 유효하면 그 쉼터, 아니면(해제·다른 구·2km 밖·지금 닫힘) 가장 가까운 쉼터(도보)
+  const hlNear = alertShelter ? near.items.find((x) => x.id === alertShelter.id) : undefined;
+  const hl = alertShelterValid(alertShelter, { gu: s.gu, danger, pos, openNow: hlNear?.open_now }) ? alertShelter : null;
+  const highlight: Highlight = hl;
+  const target: NearestTarget | undefined = (hl && hlNear) || hl || near.items[0];
   const warnText = !data ? '' : !data.heat_warning.known ? '확인 중' : data.heat_warning.active ? (data.heat_warning.level && data.heat_warning.level !== '특보' ? data.heat_warning.level : '발령') : '없음';
 
   return (

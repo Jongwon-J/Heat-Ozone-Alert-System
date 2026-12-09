@@ -24,6 +24,7 @@ export default function TabsLayout() {
   if (!s.onboarded && meta?.mode !== 'demo') return <Redirect href="/onboarding" />;
   return (
     <Tabs
+      backBehavior="firstRoute"
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: c.accent,

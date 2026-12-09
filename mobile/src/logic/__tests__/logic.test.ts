@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { routeLinks } from '../deeplink';
 import { takeNew } from '../events';
-import { ago, clockOf, demoDateText, escalatedToAlert, feelsLike, isAlertState, measuredAt } from '../status';
+import { ago, alertShelterValid, clockOf, demoDateText, escalatedToAlert, feelsLike, isAlertState, measuredAt } from '../status';
 import { distanceText, hoursText, shelterName, travelMain, travelNote } from '../travel';
 import type { AppEvent } from '../../api/types';
 
@@ -85,5 +85,21 @@ describe('알림 중복 방지', () => {
   it('본 목록은 300개까지만', () => {
     const many = Array.from({ length: 400 }, (_, i) => ev(String(i)));
     expect(takeNew(many, []).seen.length).toBe(300);
+  });
+});
+
+describe('홈 버튼 알림 속 쉼터가 유효한지', () => {
+  const sh = { gu: '강남구', lat: 37.4995, lon: 127.0331 };
+  const here = { lat: 37.5006, lon: 127.0364 };
+  it('같은 구·경보 중·가까움·열림이면 유효', () => {
+    expect(alertShelterValid(sh, { gu: '강남구', danger: true, pos: here, openNow: true })).toBe(true);
+    expect(alertShelterValid(sh, { gu: '강남구', danger: true, pos: null })).toBe(true);
+  });
+  it('해제(안전)·다른 구·2km 밖·지금 닫힘·없음이면 가장 가까운 쉼터로', () => {
+    expect(alertShelterValid(sh, { gu: '강남구', danger: false, pos: here })).toBe(false);
+    expect(alertShelterValid(sh, { gu: '서초구', danger: true, pos: here })).toBe(false);
+    expect(alertShelterValid(sh, { gu: '강남구', danger: true, pos: { lat: 37.55, lon: 126.85 } })).toBe(false);
+    expect(alertShelterValid(sh, { gu: '강남구', danger: true, pos: here, openNow: false })).toBe(false);
+    expect(alertShelterValid(null, { gu: '강남구', danger: true, pos: here })).toBe(false);
   });
 });

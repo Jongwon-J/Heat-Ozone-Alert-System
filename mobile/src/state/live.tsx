@@ -18,6 +18,7 @@ import { takeNew } from '../logic/events';
 import { demoPosition, lastPosition, setDemoPosition } from './location';
 import { askNotification, cancelScheduled, notificationPermission, pushToken, scheduleLocal, setupNotifications, showLocal, supported } from './notifications';
 import { usePlace } from './place';
+import { showRoute } from './route';
 import { useSettings } from './settings';
 
 type Perm = 'granted' | 'denied' | 'undetermined';
@@ -47,7 +48,11 @@ type LiveCtx = {
   previewNotify: (kind: PreviewKind) => Promise<void>;
   /** 알림에 가까운 쉼터를 넣는지: 실사용은 설정값(기본 꺼짐), 데모 모드는 공개된 예시 위치를 쓰므로 늘 켜짐 */
   shelterInAlerts: boolean;
+  /** 발령 알림 속 쉼터(홈 버튼 '알림 속 쉼터'). 해제 알림·구 변경이면 지운다. 유효한지(경보 중·가까움·열림)는 홈이 다시 본다 */
+  alertShelter: AlertShelter | null;
 };
+
+export type AlertShelter = { id: number; name: string; lat: number; lon: number; gu: string };
 
 const Ctx = createContext<LiveCtx>({
   meta: null, metaChecked: false, dataKey: null, online: true, conn: 'ok', tick: 0, banner: null, dismissBanner: () => {},
@@ -55,7 +60,15 @@ const Ctx = createContext<LiveCtx>({
   notifPerm: 'undetermined', refreshNotifPerm: async () => {}, remotePush: false,
   pauseDemo: async () => {}, resumeDemo: async () => {}, stepDemo: async () => {}, restartDemo: async () => {}, previewNotify: async () => {},
   shelterInAlerts: false,
+  alertShelter: null,
 });
+
+/** 알림을 누른 곳(Provider 밖의 알림 응답 처리기 포함)에서 알림 속 쉼터를 기억하게 하는 연결 */
+let rememberShelter: (s: AlertShelter | null) => void = () => {};
+const shelterOf = (gu: unknown, d: Record<string, unknown>): AlertShelter | null =>
+  d.sid != null && d.slat != null && d.slon != null
+    ? { id: Number(d.sid), name: String(d.sname ?? ''), lat: Number(d.slat), lon: Number(d.slon), gu: String(gu ?? '') }
+    : null;
 
 const SEEN_KEY = 'seen.v1';
 const META_KEY = 'meta.v1';
@@ -67,13 +80,22 @@ export function notifData(e: AppEvent): Record<string, unknown> {
   return { kind: e.kind, eventId: e.id, gu: e.gu, ...(n?.id != null ? { sid: n.id, sname: n.name, slat: n.lat, slon: n.lon } : {}) };
 }
 
-/** 알림을 눌렀을 때 갈 곳(탭 1번): 발령 → 홈(그 쉼터가 강조된 지도 카드), 예보 → 홈 '내일' 강조, 해제 → 홈 */
+/**
+ * 알림을 눌렀을 때 갈 곳(탭 1번): 발령 + 쉼터 → 바로 지도 탭의 그 쉼터 도보 경로(뒤로 가기·'<'는 홈),
+ * 쉼터가 없는 발령 → 홈, 예보 → 홈 '내일' 강조, 해제 → 홈
+ */
 export function routeForNotification(kind: unknown, data?: Record<string, unknown> | null) {
+  const d = data ?? {};
   if (kind === 'issue') {
-    const d = data ?? {};
-    router.push({ pathname: '/', params: { focus: 'shelter', ...(d.sid != null ? { sid: String(d.sid), sname: String(d.sname ?? ''), slat: String(d.slat ?? ''), slon: String(d.slon ?? '') } : {}) } });
+    const sh = shelterOf(d.gu, d);
+    rememberShelter(sh);
+    if (sh) return showRoute({ id: sh.id, lat: sh.lat, lon: sh.lon }, 'alert');
+    router.push('/');
   } else if (kind === 'forecast') router.push({ pathname: '/', params: { focus: 'tomorrow' } });
-  else router.push('/');
+  else {
+    if (kind === 'release') rememberShelter(null);
+    router.push('/');
+  }
 }
 
 export function LiveProvider({ children }: { children: React.ReactNode }) {
@@ -88,6 +110,8 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   const online = conn === 'ok';
   const [tick, setTick] = useState(0);
   const [banner, setBanner] = useState<AppEvent | null>(null);
+  const [alertShelter, setAlertShelter] = useState<AlertShelter | null>(null);
+  rememberShelter = setAlertShelter;
   const [regTick, setRegTick] = useState(0);
   const [notifPerm, setNotifPerm] = useState<Perm>('undetermined');
   const [remotePush, setRemotePush] = useState(false);
@@ -151,6 +175,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       try {
         setMeta(await api.demoStart(s.demoSecondsPerHour, p.date, p.start_time));
         setBanner(null);
+      setAlertShelter(null);
         setSchedTick((t) => t + 1);
         setTick((t) => t + 1);
       } catch {
@@ -216,6 +241,12 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
         const recent = (e: AppEvent) => !first || e.kind === 'forecast' || nowMs - Date.parse(e.at) <= 90 * 60 * 1000;
         const wanted = fresh.filter((e) => (e.kind === 'forecast' ? s.forecast : s.alerts) && recent(e));
         const last = wanted[wanted.length - 1];
+        // 알림 속 쉼터: 사용자에게 실제로 보인 발령만 기억(누르지 않아도 홈 버튼에 쓰임), 해제·마감이 오면 지움
+        for (const e of [...wanted, ...fresh.filter((x) => x.kind === 'release' || x.kind === 'close')]) {
+          if (e.kind === 'issue' && e.nearest?.id != null && e.nearest.lat != null && e.nearest.lon != null) {
+            setAlertShelter({ id: e.nearest.id, name: e.nearest.name, lat: e.nearest.lat, lon: e.nearest.lon, gu: e.gu });
+          } else if (e.kind === 'release' || e.kind === 'close') setAlertShelter(null);
+        }
         if (last) {
           setBanner(last);
           // 데모이거나 원격 푸시 토큰이 없으면 로컬 알림으로 보여 준다(데모 중 서버는 원격 푸시를 보내지 않음)
@@ -300,6 +331,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     try {
       setMeta(await api.demoStart(s.demoSecondsPerHour, date ?? s.demoDate));
       setBanner(null);
+      setAlertShelter(null);
     } catch (e) {
       refreshMeta();
       throw e;
@@ -309,6 +341,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     try {
       setMeta(await api.demoStop());
       setBanner(null);
+      setAlertShelter(null);
     } catch (e) {
       refreshMeta();
       throw e;
@@ -317,19 +350,25 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
 
   const pres = meta?.demo?.presentation ?? null;
   const restartDemo = useCallback(() => demoAction(() => {
+    setBanner(null);
+    setAlertShelter(null);
     const date = meta?.demo?.date ?? s.demoDate;
     // 발표 데모 날짜면 처음부터 = 12:40, 다른 시나리오는 전날 저녁부터
     return api.demoStart(s.demoSecondsPerHour, date, pres && pres.date === date ? pres.start_time : null);
   }), [demoAction, meta?.demo?.date, s.demoDate, s.demoSecondsPerHour, pres]);
   const dataKey = !metaChecked && !meta ? null : meta?.mode === 'demo' ? `demo:${meta.demo?.date ?? ''}` : 'live';
   const shelterInAlerts = meta?.mode === 'demo' || s.shareLocation;
+  // 보는 구가 바뀌면(데모 시작·끝 포함) 다른 구의 알림 속 쉼터는 지운다
+  useEffect(() => {
+    setAlertShelter((a) => (a && a.gu !== s.gu ? null : a));
+  }, [s.gu]);
 
   const value = useMemo(
     () => ({ meta, metaChecked, dataKey, online, conn, tick, banner, dismissBanner: () => setBanner(null), startDemo, stopDemo, refreshMeta,
       reRegister: () => setRegTick((t) => t + 1), notifPerm, refreshNotifPerm, remotePush,
       pauseDemo: () => demoAction(api.demoPause), resumeDemo: () => demoAction(api.demoResume), stepDemo: () => demoAction(api.demoStep),
-      restartDemo, previewNotify, shelterInAlerts }),
-    [meta, metaChecked, dataKey, shelterInAlerts, restartDemo, online, conn, tick, banner, startDemo, stopDemo, refreshMeta, notifPerm, refreshNotifPerm, remotePush, demoAction, previewNotify, s.demoSecondsPerHour, s.demoDate],
+      restartDemo, previewNotify, shelterInAlerts, alertShelter }),
+    [meta, metaChecked, dataKey, shelterInAlerts, alertShelter, restartDemo, online, conn, tick, banner, startDemo, stopDemo, refreshMeta, notifPerm, refreshNotifPerm, remotePush, demoAction, previewNotify, s.demoSecondsPerHour, s.demoDate],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
