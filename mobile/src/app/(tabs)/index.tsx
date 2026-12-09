@@ -1,7 +1,7 @@
 /**
- * 홈: 맨 위 현재 구·갱신 시각 → 상태 카드(큰 상태 이름 + 오존·체감온도·폭염특보 숫자 3칸)
+ * 홈: 맨 위 현재 구·갱신 시각 → 상태 카드(큰 상태 이름 + 오존 등급·체감온도·폭염특보 3칸 + 오존주의보 한 줄)
  * → '가장 가까운 쉼터 · 도보 N분 [길찾기]' 버튼(경보면 파란 채움) → 가까운 쉼터 지도 → 내일 예보.
- * 위험 상태면 상태 카드 전체가 위험색. 오늘 측정값이 없으면 마지막 값과 시각을 '지난 값'으로(판정에는 안 씀).
+ * 위험 상태면 상태 카드 전체가 위험색(흰 글자 7:1 이상). 오늘 측정값이 없으면 마지막 값과 시각을 '지난 값'으로(판정에는 안 씀).
  */
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -208,10 +208,11 @@ function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening,
             </View>
           </View>
           <View style={[styles.cells, { borderTopColor: danger ? c.onSolidCircle : c.line }]}>
+            {/* 오존은 등급(말)을 크게, ppm 숫자는 작게: 일하는 사람의 판단 기준은 '나쁨'이다 */}
             <Cell label="오존" color={onSolid} sub={onSub}
-              value={oz?.ppm != null ? oz.ppm.toFixed(3) : '–'}
-              foot={oz?.ppm == null ? '측정값 없음' : oz.stale ? `ppm · ${ozWhen}` : `ppm · ${oz.grade ?? ''}`}
-              badge={oz?.stale ? '지난 값' : undefined} danger={danger} />
+              value={oz?.ppm == null ? '–' : oz.grade ?? oz.ppm.toFixed(3)}
+              foot={oz?.ppm == null ? '측정값 없음' : `${oz.grade ? `${oz.ppm.toFixed(3)}ppm` : 'ppm'}${oz.stale && ozWhen ? ` · ${ozWhen}` : ''}`}
+              badge={oz?.stale ? '지난 값' : undefined} danger={danger} solid={tone.solid} />
             <View style={[styles.vline, { backgroundColor: danger ? c.onSolidCircle : c.line }]} />
             <Cell label="체감온도" color={onSolid} sub={onSub} danger={danger}
               value={data.weather.feels_like_c != null ? `${Math.round(data.weather.feels_like_c)}` : '–'} unit={data.weather.feels_like_c != null ? '℃' : undefined}
@@ -219,16 +220,17 @@ function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening,
             <View style={[styles.vline, { backgroundColor: danger ? c.onSolidCircle : c.line }]} />
             <Cell label="폭염특보" color={onSolid} sub={onSub} danger={danger} value={warnText} foot="서울" />
           </View>
+          {/* 공식 오존주의보는 카드 밖 알약이 아니라 카드 안 한 줄(위계 하나로) */}
+          {data.ozone_advisory?.active ? (
+            <View accessible accessibilityRole="text" accessibilityLabel={`공식 오존주의보 발령 중, ${data.ozone_advisory.area} ${data.ozone_advisory.from}시 발령, ${data.ozone_advisory.source}`}
+              style={[styles.advisory, { borderTopColor: danger ? c.onSolidCircle : c.line }]}>
+              <Icon name="Wind" color={danger ? onSolid : pal.blind.fg} size={iconSize.md} />
+              <Txt v="label" color={danger ? onSolid : pal.blind.fg} style={{ flex: 1 }}>
+                {`오존주의보 발령 중 · ${data.ozone_advisory.area} ${data.ozone_advisory.from}시`}
+              </Txt>
+            </View>
+          ) : null}
         </Card>
-      ) : null}
-
-      {!prevEvening && item && data && data.ozone_advisory?.active ? (
-        <View accessible accessibilityRole="text" accessibilityLabel={`공식 오존주의보 발령 중, ${data.ozone_advisory.area}, ${data.ozone_advisory.source}`}
-          style={[styles.advisory, { backgroundColor: pal.blind.soft, borderColor: pal.blind.fg }]}>
-          <Icon name="Wind" color={pal.blind.fg} size={iconSize.sm} />
-          <Txt v="label" color={pal.blind.fg} style={{ flexShrink: 1 }}>{`오존주의보 발령 중 · ${data.ozone_advisory.source}`}</Txt>
-          <Txt v="caption" tone="sub">{`${data.ozone_advisory.area} ${data.ozone_advisory.from}시 발령`}</Txt>
-        </View>
       ) : null}
 
       {!prevEvening && item && data && target ? <NearestAction it={target} alert={danger} fromAlert={!!hl && target.id === hl.id} /> : null}
@@ -260,19 +262,20 @@ function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening,
 }
 
 /** 상태 카드의 숫자 칸: 작은 이름 → 큰 숫자(+단위) → 작은 설명. */
-function Cell({ label, value, unit, foot, badge, color, sub, danger }: {
-  label: string; value: string; unit?: string; foot?: string | null; badge?: string; color: string; sub: string; danger: boolean;
+function Cell({ label, value, unit, foot, badge, color, sub, danger, solid }: {
+  label: string; value: string; unit?: string; foot?: string | null; badge?: string; color: string; sub: string; danger: boolean; solid?: string;
 }) {
   const { c } = useTheme();
   return (
     <View style={styles.cell} accessible accessibilityLabel={`${label} ${value}${unit ?? ''}${foot ? `, ${foot}` : ''}${badge ? `, ${badge}` : ''}`}>
-      <Txt v="caption" color={sub}>{label}</Txt>
+      {/* 카드 안 글자는 15px 이상(햇빛 아래에서 13px 보조 글자가 먼저 사라짐) */}
+      <Txt v="callout" color={sub}>{label}</Txt>
       <View style={styles.numRow}>
         <Txt v="num" color={color} numberOfLines={1} adjustsFontSizeToFit>{value}</Txt>
-        {unit ? <Txt v="caption" color={sub}>{unit}</Txt> : null}
+        {unit ? <Txt v="callout" color={sub}>{unit}</Txt> : null}
       </View>
-      {foot ? <Txt v="caption" color={sub} numberOfLines={1}>{foot}</Txt> : null}
-      {badge ? <Badge label={badge} color={danger ? color : c.textSub} bg={danger ? c.onSolidCircle : c.surface} /> : null}
+      {foot ? <Txt v="callout" color={sub} numberOfLines={2}>{foot}</Txt> : null}
+      {badge ? <Badge big label={badge} color={danger && solid ? solid : c.textSub} bg={danger ? color : c.surface} /> : null}
     </View>
   );
 }
@@ -286,7 +289,6 @@ const styles = StyleSheet.create({
   fcRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   fcHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   detailBtn: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: touch, alignSelf: 'flex-start' },
-  advisory: { flexDirection: 'row', alignItems: 'center', gap: space.sm, alignSelf: 'flex-start', marginTop: -space.sm,
-    borderWidth: 1, borderRadius: 999, paddingHorizontal: space.md, paddingVertical: space.xs + 1, flexWrap: 'wrap' },
+  advisory: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderTopWidth: stroke.divider, paddingTop: space.md, marginTop: -space.xs },
   permLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: touch },
 });

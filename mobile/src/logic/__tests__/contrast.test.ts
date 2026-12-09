@@ -35,3 +35,13 @@ describe('WCAG AA 대비(4.5:1)', () => {
     }
   });
 });
+
+describe('햇빛 아래 위험색 카드(7:1)', () => {
+  it('모든 상태의 solid 위 흰 글자·보조 글자는 7:1 이상', () => {
+    for (const k of ['safe', 'heat', 'blind', 'compound', 'unknown'] as const) {
+      const s = status[k];
+      expect(ratio(s.onSolid, s.solid)).toBeGreaterThanOrEqual(7);
+      expect(ratio(s.onSolidSub, s.solid)).toBeGreaterThanOrEqual(7);
+    }
+  });
+});

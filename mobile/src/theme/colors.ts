@@ -6,13 +6,17 @@
  */
 export type StateKey = 'safe' | 'heat' | 'blind' | 'compound' | 'unknown';
 
-/** fg: 흰 카드 위 글자·아이콘 / solid: 경보 카드 바탕 / onSolid·onSolidSub: 그 위 글자 / soft: 아이콘 원·옅은 바탕 */
+/**
+ * fg: 흰 카드 위 글자·아이콘 / solid: 경보 카드 바탕 / onSolid·onSolidSub: 그 위 글자 / soft: 아이콘 원·옅은 바탕
+ * solid는 햇빛 아래에서도 읽히게 흰 글자·보조 글자 모두 7:1 이상(WCAG AAA)으로 어둡게 둔다(fg보다 어둡다).
+ * 계산값은 docs/app/UX_진단.md '상태색 대비' 표, 검사는 __tests__/contrast.test.ts.
+ */
 export const status = {
-  safe: { fg: '#17784A', solid: '#17784A', onSolid: '#FFFFFF', onSolidSub: '#E3F4EA', soft: '#E6F4EC' },
-  heat: { fg: '#B04A06', solid: '#B04A06', onSolid: '#FFFFFF', onSolidSub: '#FFE9D9', soft: '#FDEEE3' },
-  blind: { fg: '#C42B2B', solid: '#C42B2B', onSolid: '#FFFFFF', onSolidSub: '#FFE5E5', soft: '#FCE9E9' },
-  compound: { fg: '#8A1C1C', solid: '#8A1C1C', onSolid: '#FFFFFF', onSolidSub: '#FFDCDC', soft: '#F7E6E6' },
-  unknown: { fg: '#5C6672', solid: '#5C6672', onSolid: '#FFFFFF', onSolidSub: '#EEF1F5', soft: '#EDF1F6' },
+  safe: { fg: '#17784A', solid: '#11603A', onSolid: '#FFFFFF', onSolidSub: '#F1F9F4', soft: '#E6F4EC' },
+  heat: { fg: '#B04A06', solid: '#8F3700', onSolid: '#FFFFFF', onSolidSub: '#FFF4EC', soft: '#FDEEE3' },
+  blind: { fg: '#C42B2B', solid: '#A11F1F', onSolid: '#FFFFFF', onSolidSub: '#FFF4F4', soft: '#FCE9E9' },
+  compound: { fg: '#8A1C1C', solid: '#6E1414', onSolid: '#FFFFFF', onSolidSub: '#FFE8E8', soft: '#F7E6E6' },
+  unknown: { fg: '#5C6672', solid: '#4A535E', onSolid: '#FFFFFF', onSolidSub: '#F3F5F8', soft: '#EDF1F6' },
 } as const;
 
 export const neutral = {
