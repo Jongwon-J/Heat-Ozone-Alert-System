@@ -17,7 +17,7 @@ import { iconSize, radius, space, stroke, touch, type as T, useTheme } from '../
 
 export default function Dev() {
   const { s, update } = useSettings();
-  const { meta, startDemo, stopDemo, previewNotify, refreshMeta } = useLive();
+  const { meta, startDemo, stopDemo, previewNotify, refreshMeta, shelterInAlerts } = useLive();
   const { c } = useTheme();
   const [url, setUrl] = useState(s.apiUrl ?? '');
   const [busy, setBusy] = useState(false);
@@ -42,6 +42,12 @@ export default function Dev() {
       <Stack.Screen options={{ title: '개발자 메뉴', headerShown: true }} />
       <Section title="데모 시나리오" first>
         <Txt tone="sub">{demo ? '과거 하루를 전날 저녁 7시부터 빠르게 재생해요. 재생 중에는 GPS 대신 시나리오의 예시 위치를 써요' : '서버가 실제 자료 모드예요'}</Txt>
+        {demo && shelterInAlerts ? (
+          <View style={styles.connRow}>
+            <Icon name="CircleCheck" color={c.accent} size={iconSize.sm} />
+            <Txt v="label" style={{ flex: 1 }}>데모: 쉼터 표시 켜짐 · 예시 위치 기준</Txt>
+          </View>
+        ) : null}
         {demo ? (
           <>
             {(demo.dates ?? []).filter((d) => !d.hidden).length > 1 ? (

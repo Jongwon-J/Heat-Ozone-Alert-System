@@ -24,7 +24,8 @@ const DEV_TAPS = 7;
 
 export default function SettingsScreen() {
   const { s, update } = useSettings();
-  const { reRegister, notifPerm, refreshNotifPerm, remotePush } = useLive();
+  const { reRegister, notifPerm, refreshNotifPerm, remotePush, meta, shelterInAlerts } = useLive();
+  const demoMode = meta?.mode === 'demo';
   const { c } = useTheme();
   const [picker, setPicker] = useState(false);
   const taps = useRef({ n: 0, t: 0 });
@@ -82,7 +83,9 @@ export default function SettingsScreen() {
         <Card pad={0}>
           <SwitchRow label="실시간 경보" sub="오존 '나쁨'·폭염특보 발령, 해제 시 알림" value={s.alerts} onChange={(v) => setAlerts('alerts', v)} />
           <SwitchRow label="내일 예보" sub="매일 오후 7시" value={s.forecast} onChange={(v) => setAlerts('forecast', v)} />
-          <SwitchRow label="알림에 가까운 쉼터 표시" sub="위치는 저장되지 않아요" value={s.shareLocation} onChange={setShare} last />
+          {/* 실사용은 기본 꺼짐(온보딩에서 고름). 데모는 예시 위치를 쓰므로 자동으로 켜지고 여기서 바꿀 수 없다 */}
+          <SwitchRow label="알림에 가까운 쉼터 표시" sub={demoMode ? '데모 중에는 예시 위치로 자동으로 켜져요' : '켜면 가장 가까운 쉼터와 도보 시간이 같이 와요. 위치는 저장되지 않아요'}
+            value={shelterInAlerts} onChange={setShare} disabled={demoMode} last />
         </Card>
       </Section>
 
@@ -122,16 +125,16 @@ function Row({ label, sub, value, onPress, last }: { label: string; sub?: string
   );
 }
 
-function SwitchRow({ label, sub, value, onChange, last }: { label: string; sub: string; value: boolean; onChange: (v: boolean) => void; last?: boolean }) {
+function SwitchRow({ label, sub, value, onChange, last, disabled }: { label: string; sub: string; value: boolean; onChange: (v: boolean) => void; last?: boolean; disabled?: boolean }) {
   const { c } = useTheme();
   return (
-    <Pressable accessibilityRole="switch" accessibilityState={{ checked: value }} accessibilityLabel={label} accessibilityHint={sub} onPress={() => onChange(!value)}
+    <Pressable accessibilityRole="switch" accessibilityState={{ checked: value, disabled }} accessibilityLabel={label} accessibilityHint={sub} disabled={disabled} onPress={() => onChange(!value)}
       style={[styles.row, { borderBottomColor: c.line }, last && styles.last]}>
       <View style={{ flex: 1, gap: space.xxs }}>
         <Txt v="bodyLg">{label}</Txt>
         <Txt v="caption" tone="sub">{sub}</Txt>
       </View>
-      <Switch value={value} onChange={onChange} />
+      <Switch value={value} onChange={onChange} disabled={disabled} />
     </Pressable>
   );
 }

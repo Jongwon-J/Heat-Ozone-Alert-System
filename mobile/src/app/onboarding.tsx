@@ -7,13 +7,14 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../components/Button';
+import { Switch } from '../components/Switch';
 import { GuGrid } from '../components/GuPicker';
 import { IconCircle } from '../components/Icon';
 import { Txt } from '../components/Txt';
 import { usePlace } from '../state/place';
 import { askNotification, supported } from '../state/notifications';
 import { useSettings } from '../state/settings';
-import { radii, screenPad, space, touch, useTheme } from '../theme';
+import { radii, screenPad, space, stroke, touch, useTheme } from '../theme';
 
 type Step = 'location' | 'gu' | 'notify';
 
@@ -25,6 +26,8 @@ export default function Onboarding() {
   const [why, setWhy] = useState<'outside' | 'denied' | null>(null);
   const [gu, setGu] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // 알림에 가까운 쉼터(기본 꺼짐): 위치 단계에서 본인이 고른다
+  const [nearIn, setNearIn] = useState(false);
   const steps: Step[] = step === 'gu' || why ? ['location', 'gu', 'notify'] : ['location', 'notify'];
   const idx = steps.indexOf(step);
 
@@ -38,7 +41,10 @@ export default function Onboarding() {
     setBusy(true);
     const p = await place.refresh({ ask: true, force: true });
     setBusy(false);
-    if (p.status === 'ok') return setStep('notify');
+    if (p.status === 'ok') {
+      if (nearIn) update({ shareLocation: true });
+      return setStep('notify');
+    }
     setWhy(p.status === 'outside' ? 'outside' : 'denied');
     setStep('gu');
   };
@@ -59,6 +65,15 @@ export default function Onboarding() {
             <IconCircle name="LocateFixed" color={c.accent} bg={c.accentSoft} size="lg" />
             <Txt v="title" accessibilityRole="header">지금 있는 곳 기준으로 보여 줘요</Txt>
             <Txt v="bodyLg" tone="sub">구 상태와 가까운 쉼터를 위치로 찾아요. 위치는 저장하지 않아요.</Txt>
+            <Pressable accessibilityRole="switch" accessibilityState={{ checked: nearIn }} accessibilityLabel="알림에 가까운 쉼터 같이 받기"
+              accessibilityHint="켜면 알림에 가장 가까운 쉼터와 도보 시간이 같이 와요" onPress={() => setNearIn(!nearIn)}
+              style={[styles.choice, { backgroundColor: c.card, borderColor: nearIn ? c.accent : c.line }]}>
+              <View style={{ flex: 1, gap: space.xxs }}>
+                <Txt v="bodyLg">알림에 가까운 쉼터 같이 받기</Txt>
+                <Txt tone="sub">켜면 알림에 가장 가까운 쉼터와 도보 시간이 같이 와요</Txt>
+              </View>
+              <Switch value={nearIn} onChange={setNearIn} />
+            </Pressable>
           </>
         ) : null}
         {step === 'gu' ? (
@@ -96,4 +111,5 @@ const styles = StyleSheet.create({
   skip: { minHeight: touch, paddingHorizontal: screenPad, justifyContent: 'center' },
   body: { padding: screenPad, paddingTop: space.xxl, gap: space.lg },
   footer: { padding: screenPad, gap: space.xs },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touch, padding: space.lg, borderRadius: radii.control, borderWidth: stroke.focus },
 });

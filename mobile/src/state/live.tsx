@@ -45,6 +45,8 @@ type LiveCtx = {
   stepDemo: () => Promise<void>;
   restartDemo: () => Promise<void>;
   previewNotify: (kind: PreviewKind) => Promise<void>;
+  /** 알림에 가까운 쉼터를 넣는지: 실사용은 설정값(기본 꺼짐), 데모 모드는 공개된 예시 위치를 쓰므로 늘 켜짐 */
+  shelterInAlerts: boolean;
 };
 
 const Ctx = createContext<LiveCtx>({
@@ -52,6 +54,7 @@ const Ctx = createContext<LiveCtx>({
   startDemo: async () => {}, stopDemo: async () => {}, refreshMeta: async () => {}, reRegister: () => {},
   notifPerm: 'undetermined', refreshNotifPerm: async () => {}, remotePush: false,
   pauseDemo: async () => {}, resumeDemo: async () => {}, stepDemo: async () => {}, restartDemo: async () => {}, previewNotify: async () => {},
+  shelterInAlerts: false,
 });
 
 const SEEN_KEY = 'seen.v1';
@@ -200,7 +203,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       const sc = m?.demo?.running ? m.demo.scenario : null;
       if (sc?.place && (!demoPosition() || (sc.gu && sc.gu !== s.gu))) return;
       try {
-        // 데모 예시 위치는 공개 좌표라 위치 공유를 끈 상태에서도 보낸다(알림에 쉼터 문장)
+        // 알림 속 쉼터: 데모는 예시 위치(공개 좌표)로 늘 켜짐(shelterInAlerts), 실사용은 설정을 켰을 때만 위치를 보낸다
         const pos = demoPosition() ?? (s.shareLocation ? lastPosition() : null);
         const r = await api.events(s.gu, s.workGu ?? s.lastGpsGu ?? s.gu, s.deviceId, s.travelMode, pos);
         const { fresh, seen: next } = takeNew(r.items, seen.current);
@@ -319,13 +322,14 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     return api.demoStart(s.demoSecondsPerHour, date, pres && pres.date === date ? pres.start_time : null);
   }), [demoAction, meta?.demo?.date, s.demoDate, s.demoSecondsPerHour, pres]);
   const dataKey = !metaChecked && !meta ? null : meta?.mode === 'demo' ? `demo:${meta.demo?.date ?? ''}` : 'live';
+  const shelterInAlerts = meta?.mode === 'demo' || s.shareLocation;
 
   const value = useMemo(
     () => ({ meta, metaChecked, dataKey, online, conn, tick, banner, dismissBanner: () => setBanner(null), startDemo, stopDemo, refreshMeta,
       reRegister: () => setRegTick((t) => t + 1), notifPerm, refreshNotifPerm, remotePush,
       pauseDemo: () => demoAction(api.demoPause), resumeDemo: () => demoAction(api.demoResume), stepDemo: () => demoAction(api.demoStep),
-      restartDemo, previewNotify }),
-    [meta, metaChecked, dataKey, restartDemo, online, conn, tick, banner, startDemo, stopDemo, refreshMeta, notifPerm, refreshNotifPerm, remotePush, demoAction, previewNotify, s.demoSecondsPerHour, s.demoDate],
+      restartDemo, previewNotify, shelterInAlerts }),
+    [meta, metaChecked, dataKey, shelterInAlerts, restartDemo, online, conn, tick, banner, startDemo, stopDemo, refreshMeta, notifPerm, refreshNotifPerm, remotePush, demoAction, previewNotify, s.demoSecondsPerHour, s.demoDate],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
