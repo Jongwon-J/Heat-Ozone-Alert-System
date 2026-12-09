@@ -1,0 +1,21 @@
+{
+  "_설명": "상태 판정·발령 규칙. 근무시간은 Gate 1 최종 정의(측정 라벨 11~18 = 10~18시 측정 구간, 확정). 발령 상태에 폭염 특보 단독(heat) 추가(2026-12-07, 결정대기 33). '지난 값'은 측정 후 2시간(결정대기 29 확정). 나머지 근거는 docs/app/결정대기.md 1~4번",
+  "ozone_ppm": 0.091,
+  "work_hours": [
+    11,
+    18
+  ],
+  "release_until_label": 21,
+  "max_alerts_per_day": 2,
+  "alert_states": [
+    "heat",
+    "blind",
+    "compound"
+  ],
+  "forecast_at_threshold_c": 33.0,
+  "forecast_ozone_grades": [
+    "나쁨",
+    "매우나쁨"
+  ],
+  "stale_hours": 2
+}

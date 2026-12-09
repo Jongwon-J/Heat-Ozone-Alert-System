@@ -1,0 +1,7 @@
+# 조회: https://apihub.kma.go.kr/api/typ01/url/wrn_reg.php params={'tmfc': '0', 'disp': '0', 'help': '1'} (키 제외) status=403 조회일=2026-12-07
+{
+  "result" : {
+    "status" : 403,
+    "message" : "활용신청이 필요한 API 입니다. 활용신청 후 다시 시도해 주십시오."
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "_설명": "데모(과거 자료 재생) 설정. A 2024-06-14 사각지대(결정대기 13·14), B 2025-07-28 복합 위험(리뷰로그 Part 4). hidden=true는 개발자 메뉴에 안 보임(테스트·예전 캡처용). presentation: 서버가 데모 모드면 앱이 켜지자마자 이 날짜·시각으로 재생(발표 데모, '처음부터'도 이 시각)",
+  "date": "2024-06-14",
+  "start_time": "09:30",
+  "end_time": "19:30",
+  "real_seconds_per_hour": 20,
+  "prev_evening_hold_seconds": 6,
+  "presentation": {
+    "date": "2025-07-28",
+    "start_time": "12:40"
+  },
+  "dates": [
+    {
+      "date": "2024-06-14",
+      "key": "A",
+      "title": "사각지대 · 강서구",
+      "gu": "강서구",
+      "place": {
+        "name": "강서구 화곡6동(예시 위치)",
+        "lat": 37.5509,
+        "lon": 126.8497
+      }
+    },
+    {
+      "date": "2025-07-28",
+      "key": "B",
+      "title": "복합 위험 · 강남구",
+      "gu": "강남구",
+      "place": {
+        "name": "강남역~역삼역 테헤란로(예시 위치)",
+        "note": "배달 이동노동자가 몰리는 상업지역의 예시 위치",
+        "lat": 37.4995,
+        "lon": 127.0312
+      },
+      "prev_evening_example": true,
+      "evidence": {
+        "heat_warning": "폭염경보(하루 종일). 기상청 API허브 특보자료 wrn_met_data.php(wrn=H, reg=L1100100~L1100400, tmfc 2025-07-20~08-04): 서울 4개 특보구역 모두 7/21 주의보 발표 → 7/24 10:00 경보로 변경 → 8/3 16:30 해제. 7/26~28 서울 구역 발표·변경 없음. 원본 output/review/demoB_kma_wrn_met_data_H_*_review.txt",
+        "ozone_warning": "오존주의보 발령. 에어코리아 오존황사 발생정보 getOzAdvsryOccrrncInfo(year=2025): 2025-07-28 서울권역 14시 발령(0.131ppm) → 16시 해제(0.1161ppm), 최고 0.1336ppm. 7/27 서울 발령 없음. 2025년 서울은 '서울권역' 하나로만 발령(동남권 구분 없음). 원본 output/review/demoB_airkorea_oz_advsry_2025_review.json",
+        "secondary": "보조(보도): 7/27 전국 대부분 폭염특보(더팩트), 7/28 16시 폭염경보 확대(뉴스후플러스) — 공식 자료상 7/28 16시 변경은 서울이 아닌 발표관서 159 구역(L108xxxx)",
+        "checked": "2026-12-07"
+      },
+      "ozone_advisory": {
+        "area": "서울권역",
+        "from": 14,
+        "to": 16,
+        "issue_ppm": 0.131,
+        "clear_ppm": 0.1161,
+        "max_ppm": 0.1336,
+        "source": "에어코리아",
+        "method": "에어코리아 오존황사 발생정보 getOzAdvsryOccrrncInfo(year=2025): 서울권역 14시 발령·16시 해제"
+      }
+    },
+    {
+      "date": "2024-09-10",
+      "key": "C",
+      "title": "폭염 특보 + 오존 위험(예전)",
+      "gu": "강서구",
+      "hidden": true
+    }
+  ]
+}
