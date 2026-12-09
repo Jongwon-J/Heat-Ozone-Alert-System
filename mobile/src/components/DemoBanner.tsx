@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { clockOf, demoDateText } from '../logic/status';
 import { useLive } from '../state/live';
-import { radii, screenPad, space, useTheme } from '../theme';
+import { iconSize, radii, screenPad, space, useTheme } from '../theme';
 import { Icon, type IconName } from './Icon';
 import { Txt } from './Txt';
 
@@ -40,7 +40,7 @@ function Ctrl({ icon, label, onPress }: { icon: IconName; label: string; onPress
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6}
       style={({ pressed }) => [styles.btn, { backgroundColor: pressed ? c.card : 'transparent' }]}>
-      <Icon name={icon} color={c.accent} size={18} />
+      <Icon name={icon} color={c.accent} size={iconSize.sm} />
     </Pressable>
   );
 }

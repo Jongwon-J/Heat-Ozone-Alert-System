@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { OFFLINE_TEXT, SERVER_TEXT } from '../api/client';
 import { useLive } from '../state/live';
-import { screenPad, space, useTheme } from '../theme';
+import { iconSize, screenPad, space, useTheme } from '../theme';
 import { DemoBanner } from './DemoBanner';
 import { EventBanner } from './EventBanner';
 import { Icon } from './Icon';
@@ -16,7 +16,7 @@ function OfflineBand() {
   if (conn === 'ok') return null;
   return (
     <View accessibilityLiveRegion="polite" style={[styles.offline, { backgroundColor: c.surface }]}>
-      <Icon name={conn === 'offline' ? 'WifiOff' : 'ServerOff'} color={c.textSub} size={18} />
+      <Icon name={conn === 'offline' ? 'WifiOff' : 'ServerOff'} color={c.textSub} size={iconSize.sm} />
       <Txt v="caption" tone="sub">{conn === 'offline' ? OFFLINE_TEXT : SERVER_TEXT}</Txt>
     </View>
   );
@@ -43,6 +43,6 @@ export function Screen({ children, footer, scroll = true }: { children: React.Re
 const styles = StyleSheet.create({
   root: { flex: 1 },
   body: { paddingHorizontal: screenPad, paddingTop: space.md, paddingBottom: space.xxl, gap: space.lg },
-  offline: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: screenPad, paddingVertical: space.xs + 2 },
+  offline: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: screenPad, paddingVertical: space.sm },
   footer: { paddingHorizontal: screenPad, paddingVertical: space.md },
 });

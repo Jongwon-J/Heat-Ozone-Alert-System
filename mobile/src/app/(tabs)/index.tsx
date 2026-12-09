@@ -25,7 +25,7 @@ import { useLive } from '../../state/live';
 import { supported } from '../../state/notifications';
 import { usePlace } from '../../state/place';
 import { useSettings } from '../../state/settings';
-import { space, stroke, touch, useTheme } from '../../theme';
+import { iconSize, space, stroke, touch, useTheme } from '../../theme';
 
 type St = ReturnType<typeof useCachedFetch<StatusResponse>>;
 type Tm = ReturnType<typeof useCachedFetch<Tomorrow>>;
@@ -153,8 +153,8 @@ function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening,
       {fc ? (
         <View style={styles.fcRow}>
           <IconCircle name={fcWarn ? 'TriangleAlert' : fc.status === 'no_forecast' || fc.status === 'weather_missing' ? 'CircleHelp' : 'CircleCheck'}
-            color={fcTone?.fg ?? c.textSub} bg={fcTone?.soft ?? c.surface} size={40} />
-          <View style={{ flex: 1, gap: 2 }}>
+            color={fcTone?.fg ?? c.textSub} bg={fcTone?.soft ?? c.surface} size="sm" />
+          <View style={{ flex: 1, gap: space.xxs }}>
             <Txt v="bodyStrong">{fcMessage}</Txt>
             {fc.at_max != null && fc.status !== 'no_forecast' ? <Txt tone="sub">{`낮 최고 체감 ${Math.round(fc.at_max)}℃`}</Txt> : null}
           </View>
@@ -179,7 +179,7 @@ function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening,
 
       {s.alerts && supported && notifPerm === 'denied' ? (
         <Card onPress={() => Linking.openSettings()} style={styles.permLine} pad={space.md}>
-          <Icon name="Bell" color={c.textSub} size={20} />
+          <Icon name="Bell" color={c.textSub} size={iconSize.md} />
           <Txt style={{ flex: 1 }}>휴대폰 알림이 꺼져 있어요</Txt>
           <Txt v="label" color={c.accent}>설정 열기</Txt>
         </Card>
@@ -195,8 +195,8 @@ function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening,
         <Card bg={danger ? tone.solid : undefined} colorTransition style={{ gap: space.lg }}>
           <View accessible accessibilityRole="summary" accessibilityLiveRegion="polite"
             accessibilityLabel={`${s.gu} ${item.state_label}. ${item.subline}`} style={styles.stateHead}>
-            <IconCircle name={STATE_ICON[state]} color={danger ? tone.onSolid : tone.fg} bg={danger ? c.onSolidCircle : tone.soft} size={52} />
-            <View style={{ flex: 1, gap: 2 }}>
+            <IconCircle name={STATE_ICON[state]} color={danger ? tone.onSolid : tone.fg} bg={danger ? c.onSolidCircle : tone.soft} size="md" />
+            <View style={{ flex: 1, gap: space.xxs }}>
               <Txt v="hero" color={onSolid}>{item.state_label}</Txt>
               <Txt color={onSub}>{item.subline}</Txt>
             </View>
@@ -219,7 +219,7 @@ function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening,
       {!prevEvening && item && data && data.ozone_advisory?.active ? (
         <View accessible accessibilityRole="text" accessibilityLabel={`공식 오존주의보 발령 중, ${data.ozone_advisory.area}, ${data.ozone_advisory.source}`}
           style={[styles.advisory, { backgroundColor: pal.blind.soft, borderColor: pal.blind.fg }]}>
-          <Icon name="Wind" color={pal.blind.fg} size={18} />
+          <Icon name="Wind" color={pal.blind.fg} size={iconSize.sm} />
           <Txt v="label" color={pal.blind.fg} style={{ flexShrink: 1 }}>{`오존주의보 발령 중 · ${data.ozone_advisory.source}`}</Txt>
           <Txt v="caption" tone="sub">{`${data.ozone_advisory.area} ${data.ozone_advisory.from}시 발령`}</Txt>
         </View>
@@ -233,7 +233,7 @@ function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening,
         <>
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: detail }} onPress={() => setDetail(!detail)} style={styles.detailBtn}>
             <Txt v="label" tone="sub">자료 출처</Txt>
-            <Icon name={detail ? 'ChevronUp' : 'ChevronDown'} color={c.textSub} size={18} />
+            <Icon name={detail ? 'ChevronUp' : 'ChevronDown'} color={c.textSub} size={iconSize.sm} />
           </Pressable>
           {detail ? (
             <View style={{ gap: space.xs }}>
@@ -272,13 +272,13 @@ function Cell({ label, value, unit, foot, badge, color, sub, danger }: {
 const styles = StyleSheet.create({
   stateHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   cells: { flexDirection: 'row', borderTopWidth: stroke.divider, paddingTop: space.md },
-  cell: { flex: 1, gap: 2, paddingHorizontal: space.xs },
+  cell: { flex: 1, gap: space.xxs, paddingHorizontal: space.xs },
   vline: { width: stroke.divider, marginVertical: space.xs },
   numRow: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },
   fcRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   fcHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   detailBtn: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: touch, alignSelf: 'flex-start' },
-  advisory: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2, alignSelf: 'flex-start', marginTop: -space.sm,
+  advisory: { flexDirection: 'row', alignItems: 'center', gap: space.sm, alignSelf: 'flex-start', marginTop: -space.sm,
     borderWidth: 1, borderRadius: 999, paddingHorizontal: space.md, paddingVertical: space.xs + 1, flexWrap: 'wrap' },
-  permLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  permLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: touch },
 });

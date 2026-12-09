@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useLive } from '../state/live';
 import { usePlace } from '../state/place';
 import { useSettings } from '../state/settings';
-import { space, touch, useTheme } from '../theme';
+import { iconSize, space, touch, useTheme } from '../theme';
 import { Button } from './Button';
 import { GuPicker } from './GuPicker';
 import { Icon } from './Icon';
@@ -29,7 +29,7 @@ export function PlaceBar({ right, open, onOpenChange }: { right?: React.ReactNod
   return (
     <View style={styles.row}>
       <View accessible accessibilityRole="text" accessibilityLabel={`${auto ? '현재 위치' : ''} ${label}`} style={styles.place}>
-        <Icon name={auto ? 'MapPin' : 'Map'} color={c.accent} size={20} />
+        <Icon name={auto ? 'MapPin' : 'Map'} color={c.accent} size={iconSize.md} />
         <Txt v="heading">{gu}</Txt>
         {dong ? <Txt tone="sub" numberOfLines={1} style={{ flexShrink: 1 }}>{`${dong}${example ? ' · 예시 위치' : ''}`}</Txt> : null}
       </View>
@@ -52,5 +52,5 @@ export function PlaceBar({ right, open, onOpenChange }: { right?: React.ReactNod
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: touch, gap: space.sm },
-  place: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2, minHeight: touch, flexShrink: 1 },
+  place: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: touch, flexShrink: 1 },
 });

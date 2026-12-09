@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GU_LIST } from '../logic/gu';
-import { radii, screenPad, space, touch, useTheme, stroke } from '../theme';
+import { iconSize, radii, screenPad, space, stroke, touch, useTheme } from '../theme';
 import { Icon } from './Icon';
 import { Txt } from './Txt';
 
@@ -25,7 +25,7 @@ export function GuGrid({ value, onPick }: { value: string | null; onPick: (gu: s
             style={[styles.cell, cellW ? { width: cellW } : null, on ? { borderColor: c.accent, backgroundColor: c.accentSoft } : { borderColor: 'transparent', backgroundColor: c.card }]}
           >
             <View style={styles.cellIn}>
-              {on ? <Icon name="Check" color={c.accent} size={16} /> : null}
+              {on ? <Icon name="Check" color={c.accent} size={iconSize.sm} /> : null}
               <Txt v="label" color={on ? c.accent : c.text}>{g}</Txt>
             </View>
           </Pressable>
@@ -59,7 +59,7 @@ export function GuPicker({ visible, value, onClose, onPick, title = '구 고르�
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   cell: { minHeight: touch, width: '31.5%', alignItems: 'center', justifyContent: 'center', borderWidth: stroke.focus, borderRadius: radii.control },
-  cellIn: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  cellIn: { flexDirection: 'row', alignItems: 'center', gap: space.xxs },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: screenPad },
   close: { width: touch, height: touch, alignItems: 'center', justifyContent: 'center' },
 });

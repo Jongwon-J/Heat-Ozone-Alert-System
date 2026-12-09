@@ -10,7 +10,7 @@ import {
 } from 'lucide-react-native';
 import React from 'react';
 import { Platform, View } from 'react-native';
-import { iconSize, iconStroke } from '../theme';
+import { circleSize, iconSize, iconStroke } from '../theme';
 
 const ICONS = {
   Bell, Building2, Car, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleCheck, CircleHelp, Clock, Ellipsis, ExternalLink,
@@ -28,10 +28,12 @@ export function Icon({ name, color, size = iconSize.md, strokeWidth = iconStroke
 }
 
 /** 연한 색 원 안의 선 아이콘(카드 머리·목록 앞). 같은 아이콘을 모든 카드에 반복하지 않는다. */
-export function IconCircle({ name, color, bg, size = 44, iconPx }: { name: IconName; color: string; bg: string; size?: number; iconPx?: number }) {
+const GLYPH = { sm: iconSize.md, md: iconSize.lg, lg: iconSize.xl } as const;
+export function IconCircle({ name, color, bg, size = 'sm' }: { name: IconName; color: string; bg: string; size?: keyof typeof circleSize }) {
+  const d = circleSize[size];
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }} {...HIDE}>
-      <Icon name={name} color={color} size={iconPx ?? Math.round(size * 0.5)} />
+    <View style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }} {...HIDE}>
+      <Icon name={name} color={color} size={GLYPH[size]} />
     </View>
   );
 }

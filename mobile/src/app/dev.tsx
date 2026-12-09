@@ -13,7 +13,7 @@ import { demoDateText } from '../logic/status';
 import { useLive } from '../state/live';
 import { useSettings } from '../state/settings';
 import type { PreviewKind } from '../api/types';
-import { radius, space, stroke, touch, type as T, useTheme } from '../theme';
+import { iconSize, radius, space, stroke, touch, type as T, useTheme } from '../theme';
 
 export default function Dev() {
   const { s, update } = useSettings();
@@ -51,7 +51,7 @@ export default function Dev() {
                   return (
                     <Pressable key={d.date} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => update({ demoDate: d.date })}
                       style={[styles.dateRow, on ? { borderColor: c.accent, backgroundColor: c.accentSoft } : { borderColor: c.line, backgroundColor: c.card }]}>
-                      <Icon name={on ? 'CircleCheck' : 'Circle'} color={on ? c.accent : c.textSub} size={20} />
+                      <Icon name={on ? 'CircleCheck' : 'Circle'} color={on ? c.accent : c.textSub} size={iconSize.md} />
                       <View style={{ flex: 1 }}>
                         <Txt v="label">{d.key ? `${d.key} · ` : ''}{d.title}</Txt>
                         <Txt tone="sub">{demoDateText(d.date)}{d.place ? ` · ${d.place.name}` : ''}</Txt>
@@ -109,7 +109,7 @@ export default function Dev() {
           <Txt v="caption" tone="sub">{`지금 서버 주소 · ${SOURCE_LABEL[base.source]}`}</Txt>
           <Txt v="label" selectable>{base.base}</Txt>
           <View style={styles.connRow}>
-            <Icon name={!r ? 'Clock' : r.ok ? 'CircleCheck' : r.kind === 'offline' ? 'WifiOff' : 'ServerOff'} color={!r ? c.textSub : r.ok ? c.accent : c.text} size={18} />
+            <Icon name={!r ? 'Clock' : r.ok ? 'CircleCheck' : r.kind === 'offline' ? 'WifiOff' : 'ServerOff'} color={!r ? c.textSub : r.ok ? c.accent : c.text} size={iconSize.sm} />
             <Txt accessibilityLiveRegion="polite" style={{ flex: 1 }}>{status}</Txt>
           </View>
         </View>
@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   cell: { flexBasis: '47%', flexGrow: 1 },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderRadius: radius, padding: space.md, minHeight: touch, borderWidth: stroke.focus },
-  connBox: { gap: 4, borderWidth: 1, borderRadius: radius, padding: space.md },
-  connRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: 2 },
+  connBox: { gap: space.xs, borderWidth: 1, borderRadius: radius, padding: space.md },
+  connRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: space.xxs },
   input: { minHeight: touch, borderWidth: stroke.control, borderRadius: radius, paddingHorizontal: space.md, ...T.body },
 });

@@ -43,7 +43,7 @@ export default function TabsLayout() {
             tabBarLabel: ({ color, focused }) => {
               const w = focused ? '700' : '500';
               return (
-                <Text maxFontSizeMultiplier={1.3} style={{ color: String(color), fontSize: T.caption.fontSize, lineHeight: T.caption.lineHeight, marginTop: 2,
+                <Text maxFontSizeMultiplier={1.3} style={{ color: String(color), fontSize: T.caption.fontSize, lineHeight: T.caption.lineHeight, marginTop: space.xxs,
                   fontWeight: w, ...(fonts ? { fontFamily: familyFor(w) } : null) }}>{t.title}</Text>
               );
             },

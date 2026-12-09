@@ -25,7 +25,7 @@ import { usePlace } from '../../state/place';
 import { chooseRouteApp, openRoute } from '../../state/route';
 import { useSettings } from '../../state/settings';
 import { filterShelters, loadAllShelters, nearestOffline } from '../../state/shelterCache';
-import { radii, space, touch, useTheme } from '../../theme';
+import { iconSize, radii, space, touch, useTheme } from '../../theme';
 
 type Phase = 'locating' | 'loading' | 'ready' | 'denied' | 'byGu' | 'offline' | 'error' | 'outside';
 type Opts = { relocate?: boolean; m?: TravelMode; indoor?: boolean; worker?: boolean };
@@ -185,15 +185,15 @@ export default function Shelters() {
     <Screen>
       <ScreenTitle title={byGuMode ? '쉼터' : '가까운 쉼터'} />
       <View style={styles.locRow}>
-        <Icon name="MapPin" color={c.textSub} size={18} />
+        <Icon name="MapPin" color={c.textSub} size={iconSize.sm} />
         <Txt tone="sub" style={{ flex: 1 }} numberOfLines={1} accessibilityLiveRegion="polite">{locLine}</Txt>
-        <Pressable accessibilityRole="button" accessibilityLabel="위치 새로고침" onPress={async () => {
+        <Pressable accessibilityRole="button" accessibilityLabel="위치 새로고침" hitSlop={{ top: 6, bottom: 6 }} onPress={async () => {
           if (phase === 'denied' && !(await canAskLocation())) return Linking.openSettings();
           if (phase === 'denied') await requestPermission();
           latest.current.phase = 'locating';
           load({ relocate: true });
         }} style={[styles.refresh, { backgroundColor: c.card, borderColor: c.line }]}>
-          <Icon name="RefreshCw" color={c.accent} size={16} />
+          <Icon name="RefreshCw" color={c.accent} size={iconSize.sm} />
           <Txt v="label" color={c.accent}>위치 새로고침</Txt>
         </Pressable>
       </View>
@@ -282,7 +282,7 @@ function Row({ it, mode, origin, straight, hideTime, same }: {
       <View accessible accessibilityLabel={`${shelterName(it.name)}${closed ? ', 지금 닫힘' : ''}${hideTime ? '' : `, ${t.main}${dist ? ` ${dist}` : ''}`}${same ? ', 같은 건물에 다른 쉼터 있음' : ''}, ${meta}, ${hoursText(it.hours)}`}
         style={styles.rowTop}>
         {/* 닫힌 곳: 이름·시간을 회색으로(배지는 읽히게 흐리지 않음) */}
-        <View style={{ flex: 1, gap: 4 }}>
+        <View style={{ flex: 1, gap: space.xs }}>
           <Txt v="bodyStrong" numberOfLines={2} color={closed ? c.textSub : undefined}>{shelterName(it.name)}</Txt>
           {closed || same ? (
             <View style={styles.badges}>
@@ -301,8 +301,8 @@ function Row({ it, mode, origin, straight, hideTime, same }: {
       </View>
       <View style={[styles.rowBottom, { borderTopColor: c.line }]}>
         <Txt v="caption" tone="sub" numberOfLines={1} style={{ flex: 1 }}>{addr ?? '주소 준비 중'}</Txt>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${it.name}, 다른 지도 앱으로 길찾기`} onPress={more} hitSlop={6} style={styles.moreBtn}>
-          <Icon name="Ellipsis" color={c.textSub} size={20} />
+        <Pressable accessibilityRole="button" accessibilityLabel={`${it.name}, 다른 지도 앱으로 길찾기`} onPress={more} style={styles.moreBtn}>
+          <Icon name="Ellipsis" color={c.textSub} size={iconSize.md} />
         </Pressable>
         <Button small icon="Navigation" label="길찾기" a11yLabel={`${it.name} ${MODE_LABEL[mode]} 길찾기`} a11yHint="카카오맵으로 열어요. 길게 누르면 다른 지도 앱"
           onPress={() => openRoute(it, origin, mode)} onLongPress={more} />
@@ -313,7 +313,7 @@ function Row({ it, mode, origin, straight, hideTime, same }: {
 
 const styles = StyleSheet.create({
   locRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: -space.sm },
-  refresh: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36, paddingHorizontal: space.md, borderRadius: radii.pill, borderWidth: 1 },
+  refresh: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 36, paddingHorizontal: space.md, borderRadius: radii.pill, borderWidth: 1 },
   toggles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   guRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   note: { marginBottom: space.sm },
@@ -322,5 +322,5 @@ const styles = StyleSheet.create({
   badges: { flexDirection: 'row', gap: space.xs },
   time: { alignItems: 'flex-end', minWidth: 72 },
   rowBottom: { flexDirection: 'row', alignItems: 'center', gap: space.xs, borderTopWidth: 1, paddingTop: space.sm, minHeight: touch },
-  moreBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  moreBtn: { width: touch, height: touch, alignItems: 'center', justifyContent: 'center' },
 });

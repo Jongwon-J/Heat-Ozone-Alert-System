@@ -30,7 +30,7 @@ import { useLive } from '../../state/live';
 import { usePlace } from '../../state/place';
 import { openRoute } from '../../state/route';
 import { useSettings } from '../../state/settings';
-import { mapFillOpacity, radii, shadow, space, useTheme } from '../../theme';
+import { iconSize, mapFillOpacity, radii, shadow, space, touch, useTheme } from '../../theme';
 
 type Gu = { gu: string; rings: LatLon[][]; c: LatLon; bbox: number[] };
 const GUS = guLL.items as unknown as Gu[];
@@ -177,7 +177,7 @@ export default function MapScreen() {
                 <ScrollView style={{ maxHeight: 88 }}>
                   {nearFirst.slice(0, 12).map((x) => (
                     <Pressable key={x.id} accessibilityRole="button" onPress={() => pickPin(x.id)} style={[styles.shRow, { borderBottomColor: c.line }]}>
-                      <Icon name="Building2" color={x.open_now === false ? c.disabled : c.accent} size={18} />
+                      <Icon name="Building2" color={x.open_now === false ? c.disabled : c.accent} size={iconSize.sm} />
                       <Txt numberOfLines={1} style={{ flex: 1 }} color={x.open_now === false ? c.textSub : c.text}>{shelterName(x.name)}</Txt>
                       {x.open_now === false ? <Badge label="닫힘" /> : null}
                       {x.minutes != null ? <Txt v="label" tone={x.open_now === false ? 'sub' : 'text'}>{travelMain(x, s.travelMode).main}</Txt> : null}
@@ -206,7 +206,7 @@ function Legend({ layer }: { layer: Layer }) {
           <View key={l.k} style={styles.legItem}>
             {ps.fill ? (
               <View style={[styles.swatch, { backgroundColor: ps.fill }]}>
-                <Icon name={STATE_ICON[l.k]} color="#FFFFFF" size={12} strokeWidth={2.4} />
+                <Icon name={STATE_ICON[l.k]} color={pal[l.k].onSolid} size={iconSize.xs} strokeWidth={2.4} />
               </View>
             ) : (
               <View style={[styles.swatch, { backgroundColor: c.card, borderWidth: 1.5, borderColor: ps.stroke, borderStyle: ps.dashed ? 'dashed' : 'solid' }]} />
@@ -227,13 +227,13 @@ function GuSummary({ g, data, onClose, flat }: { g: GuStatus; data: StatusRespon
   const body = (
     <View style={{ gap: space.sm }}>
       <View style={styles.sumHead} accessible accessibilityLabel={`${g.gu}, ${g.state_label}`}>
-        <IconCircle name={STATE_ICON[g.state]} color={tone.fg} bg={tone.soft} size={40} />
+        <IconCircle name={STATE_ICON[g.state]} color={tone.fg} bg={tone.soft} size="sm" />
         <View style={{ flex: 1 }}>
           <Txt v="heading">{g.gu}</Txt>
           <Txt v="label" color={tone.fg}>{g.state_label}</Txt>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="닫기" onPress={onClose} hitSlop={8} style={styles.close}>
-          <Icon name="X" color={c.textSub} size={20} />
+        <Pressable accessibilityRole="button" accessibilityLabel="닫기" onPress={onClose} style={styles.close}>
+          <Icon name="X" color={c.textSub} size={iconSize.md} />
         </Pressable>
       </View>
       <View style={styles.facts}>
@@ -260,8 +260,8 @@ function PinSheet({ it, route, hasPos, onBack, onMode, onOpen }: {
   return (
     <View style={{ gap: space.sm }}>
       <View style={styles.sumHead}>
-        <Pressable accessibilityRole="button" accessibilityLabel="구 요약으로" onPress={onBack} hitSlop={8} style={styles.close}>
-          <Icon name="ChevronLeft" color={c.text} size={22} />
+        <Pressable accessibilityRole="button" accessibilityLabel="구 요약으로" onPress={onBack} style={styles.close}>
+          <Icon name="ChevronLeft" color={c.text} size={iconSize.md} />
         </Pressable>
         <View style={{ flex: 1 }}>
           <Txt v="bodyStrong" numberOfLines={1}>{shelterName(it.name)}</Txt>
@@ -287,8 +287,8 @@ const styles = StyleSheet.create({
   swatch: { width: 18, height: 18, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
   sheet: { position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, borderRadius: radii.card, padding: space.lg, gap: space.xs },
   sumHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  close: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  close: { width: touch, height: touch, alignItems: 'center', justifyContent: 'center' },
   facts: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
-  shRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44, borderBottomWidth: 1 },
+  shRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: touch, borderBottomWidth: 1 },
   modes: { flexDirection: 'row', gap: space.sm },
 });

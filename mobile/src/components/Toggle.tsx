@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import { radii, space, stroke, useTheme } from '../theme';
+import { iconSize, radii, space, stroke, useTheme } from '../theme';
 import { Icon } from './Icon';
 import { Txt } from './Txt';
 
@@ -21,7 +21,7 @@ export function Toggle({ label, on, onPress, pending }: { label: string; on: boo
         { opacity: pressed ? 0.85 : 1 },
       ]}
     >
-      {on ? <Icon name="Check" color={c.accent} size={16} /> : null}
+      {on ? <Icon name="Check" color={c.accent} size={iconSize.sm} /> : null}
       <Txt v="label" color={on ? c.accent : pending ? c.disabled : c.text}>{pending ? `${label} · 준비 중` : label}</Txt>
     </Pressable>
   );

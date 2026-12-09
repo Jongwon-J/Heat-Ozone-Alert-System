@@ -39,6 +39,17 @@ export const mapFill = {
   unknown: '#A7B0BC',
 } as const;
 export const mapFillOpacity = 0.38;   // 위험한 구만 이 값으로 채운다(안전 구는 채우지 않음)
+/** 지도에서 채우지 않는 구의 테두리: 안전은 얇은 회색 실선, 정보 없음은 조금 진한 회색 점선 */
+export const mapLine = {
+  safe: '#9AA4B1',
+  unknown: '#7D8794',
+} as const;
+
+/** '#RRGGBB' + 불투명도 → 'rgba(r,g,b,a)'. 지도 HTML 그림자·반투명 링처럼 토큰 색을 옅게 쓸 때. */
+export function withAlpha(hex: string, a: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
 
 export type Neutral = { [K in keyof typeof neutral]: string };
 export type StatusPalette = { [K in StateKey]: { fg: string; solid: string; onSolid: string; onSolidSub: string; soft: string } };

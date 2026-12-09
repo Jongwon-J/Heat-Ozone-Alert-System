@@ -1,6 +1,6 @@
 /** 지도 색칠 규칙(카카오 지도·SVG 대체 지도 공용). 최근 측정값 기준, 값이 없을 때만 '정보 없음'. */
 import type { GuStatus } from '../api/types';
-import { mapFill } from '../theme/colors';
+import { mapFill, mapLine } from '../theme/colors';
 import type { StateKey } from '../theme/colors';
 
 export type Layer = 'overlap' | 'ozone' | 'heat';
@@ -23,8 +23,8 @@ export const isDanger = (k: StateKey) => k === 'heat' || k === 'blind' || k === 
 export type PolyStyle = { fill: string | null; stroke: string; strokeWeight: number; dashed: boolean; icon: StateKey | null };
 export function polyStyle(k: StateKey): PolyStyle {
   if (isDanger(k)) return { fill: mapFill[k], stroke: mapFill[k], strokeWeight: 2, dashed: false, icon: k };
-  if (k === 'unknown') return { fill: null, stroke: '#7D8794', strokeWeight: 1.5, dashed: true, icon: null };
-  return { fill: null, stroke: '#9AA4B1', strokeWeight: 1, dashed: false, icon: null };
+  if (k === 'unknown') return { fill: null, stroke: mapLine.unknown, strokeWeight: 1.5, dashed: true, icon: null };
+  return { fill: null, stroke: mapLine.safe, strokeWeight: 1, dashed: false, icon: null };
 }
 
 /** 범례: 토글마다 그 기준에 나오는 칸만. 이름은 상태 이름과 같게. */

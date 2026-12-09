@@ -35,7 +35,7 @@ export function ScreenTitle({ title, right, sub }: { title: string; right?: Reac
 export function Badge({ label, color, bg }: { label: string; color?: string; bg?: string }) {
   const { c } = useTheme();
   return (
-    <View style={{ alignSelf: 'flex-start', borderRadius: radii.pill, paddingHorizontal: space.sm, paddingVertical: 2, backgroundColor: bg ?? c.surface }}>
+    <View style={{ alignSelf: 'flex-start', borderRadius: radii.pill, paddingHorizontal: space.sm, paddingVertical: space.xxs, backgroundColor: bg ?? c.surface }}>
       <Txt v="caption" color={color ?? c.textSub}>{label}</Txt>
     </View>
   );

@@ -2,7 +2,7 @@ import { usePathname } from 'expo-router';
 import React, { useEffect } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 import { notifData, routeForNotification, useLive } from '../state/live';
-import { radii, screenPad, shadow, space, touch, useTheme } from '../theme';
+import { iconSize, radii, screenPad, shadow, space, touch, useTheme } from '../theme';
 import { Icon } from './Icon';
 import { Badge } from './Section';
 import { Txt } from './Txt';
@@ -31,19 +31,19 @@ export function EventBanner() {
   return (
     <View accessibilityLiveRegion="assertive" style={[styles.wrap, { backgroundColor: c.card }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${banner.title}. ${banner.body}`} onPress={go} style={styles.main}>
-        <Icon name={icon} color={tone.fg} size={20} />
+        <Icon name={icon} color={tone.fg} size={iconSize.md} />
         {/* 푸시 제목의 '[쉼표]'는 앱 안에서는 빼고 보여 준다 */}
-        <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flex: 1, gap: space.xxs }}>
           <View style={styles.titleRow}>
             <Txt v="label" numberOfLines={1} style={{ flexShrink: 1 }}>{banner.title.replace(/^\[쉼표\]\s*/, '')}</Txt>
             {banner.example ? <Badge label="예시" color={c.textSub} bg={c.surface} /> : null}
           </View>
           <Txt v="caption" tone="sub" numberOfLines={3}>{banner.body.replace(/\s*\(예시 알림\)$/, '')}</Txt>
         </View>
-        <Icon name="ChevronRight" color={c.textSub} size={20} />
+        <Icon name="ChevronRight" color={c.textSub} size={iconSize.md} />
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="알림 닫기" onPress={dismissBanner} style={styles.close}>
-        <Icon name="X" color={c.textSub} size={20} />
+        <Icon name="X" color={c.textSub} size={iconSize.md} />
       </Pressable>
     </View>
   );

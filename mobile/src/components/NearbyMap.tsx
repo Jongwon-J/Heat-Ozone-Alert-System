@@ -8,7 +8,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { Shelter } from '../api/types';
 import type { LatLon, MapData } from '../logic/mapHtml';
 import { distanceText } from '../logic/travel';
-import { radii, space, useTheme } from '../theme';
+import { cardPad, iconSize, radii, space, touch, useTheme } from '../theme';
 import { Card } from './Card';
 import { Icon } from './Icon';
 import { KakaoMap } from './KakaoMap';
@@ -62,7 +62,7 @@ export function NearbyMap({ pos, items, onAsk, status, highlight }: {
         <Txt v="heading" accessibilityRole="header" style={{ flex: 1 }}>가까운 쉼터</Txt>
         <Pressable accessibilityRole="button" accessibilityLabel="지도에서 보기" onPress={goMap} style={styles.more}>
           <Txt v="label" color={c.accent}>지도</Txt>
-          <Icon name="ChevronRight" color={c.accent} size={18} />
+          <Icon name="ChevronRight" color={c.accent} size={iconSize.sm} />
         </Pressable>
       </View>
 
@@ -107,12 +107,12 @@ export function NearbyMap({ pos, items, onAsk, status, highlight }: {
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', paddingLeft: space.lg + 4, paddingRight: space.sm, paddingTop: space.sm, minHeight: 52 },
-  more: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44, paddingHorizontal: space.sm },
+  head: { flexDirection: 'row', alignItems: 'center', paddingLeft: cardPad, paddingRight: space.sm, paddingTop: space.sm, minHeight: 52 },
+  more: { flexDirection: 'row', alignItems: 'center', gap: space.xxs, minHeight: touch, paddingHorizontal: space.sm },
   mapBox: { height: 200, marginHorizontal: space.md, borderRadius: radii.control, overflow: 'hidden' },
   empty: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginHorizontal: space.md, marginBottom: space.md, padding: space.md, borderRadius: radii.control, minHeight: 64 },
-  list: { paddingHorizontal: space.lg + 4, paddingVertical: space.xs },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48 },
+  list: { paddingHorizontal: cardPad, paddingVertical: space.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: touch },
   num: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  pad: { paddingHorizontal: space.lg + 4, paddingVertical: space.md },
+  pad: { paddingHorizontal: cardPad, paddingVertical: space.md },
 });

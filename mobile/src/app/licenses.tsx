@@ -22,7 +22,7 @@ function List({ items }: { items: [string, string][] }) {
   return (
     <Card pad={0}>
       {items.map(([n, l], i) => (
-        <View key={n} style={{ paddingHorizontal: space.lg + 2, paddingVertical: space.md, gap: 2, borderBottomWidth: i < items.length - 1 ? 1 : 0, borderBottomColor: c.line }}>
+        <View key={n} style={{ paddingHorizontal: space.lg + 2, paddingVertical: space.md, gap: space.xxs, borderBottomWidth: i < items.length - 1 ? 1 : 0, borderBottomColor: c.line }}>
           <Txt v="bodyStrong">{n}</Txt>
           <Txt v="caption" tone="sub">{l}</Txt>
         </View>

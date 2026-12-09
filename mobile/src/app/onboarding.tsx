@@ -56,7 +56,7 @@ export default function Onboarding() {
       <ScrollView contentContainerStyle={styles.body}>
         {step === 'location' ? (
           <>
-            <IconCircle name="LocateFixed" color={c.accent} bg={c.accentSoft} size={64} />
+            <IconCircle name="LocateFixed" color={c.accent} bg={c.accentSoft} size="lg" />
             <Txt v="title" accessibilityRole="header">지금 있는 곳 기준으로 보여 줘요</Txt>
             <Txt v="bodyLg" tone="sub">구 상태와 가까운 쉼터를 위치로 찾아요. 위치는 저장하지 않아요.</Txt>
           </>
@@ -70,7 +70,7 @@ export default function Onboarding() {
         ) : null}
         {step === 'notify' ? (
           <>
-            <IconCircle name="Bell" color={c.accent} bg={c.accentSoft} size={64} />
+            <IconCircle name="Bell" color={c.accent} bg={c.accentSoft} size="lg" />
             <Txt v="title" accessibilityRole="header">오존이 나빠지면 알려 줘요</Txt>
             <Txt v="bodyLg" tone="sub">{place.gu ? `${place.gu} 기준 · 발령·해제와 전날 저녁 예보` : '발령·해제와 전날 저녁 예보'}</Txt>
             {!supported ? <Txt tone="sub">웹에서는 휴대폰 알림이 오지 않아요</Txt> : null}

@@ -2,7 +2,16 @@
  * 카카오 지도 JS SDK를 띄우는 HTML 한 장. 폰(WebView)과 웹(iframe)이 같은 HTML을 쓴다.
  * 앱 → 지도: window.__set(MapData)   지도 → 앱: {type:'ready'|'fail'|'gu'|'pin'|'map'|'log', ...}
  */
-import type { StateKey } from '../theme/colors';
+import { neutral as C, withAlpha, type StateKey } from '../theme/colors';
+import { iconSize, touch } from '../theme/spacing';
+
+/** 그림자 색: 글자색을 옅게(토큰 색에서 만든다) */
+const SH = (a: number) => withAlpha(C.text, a);
+/** 보이는 크기는 그대로 두고 누르는 영역만 touch(48)×touch 로 넓히는 투명 층(장갑·이동 중에도 누르기 쉽게) */
+const HIT = `content:'';position:absolute;left:50%;top:50%;width:max(100%,${touch}px);height:max(100%,${touch}px);transform:translate(-50%,-50%)`;
+/** 쉼터 묶음 원: 보이는 원 34px + 투명 테두리로 누르는 영역 48px */
+const CL_IN = 34;
+const CL_RING = (touch - CL_IN) / 2;
 
 export type LatLon = [number, number];
 /** fill이 null이면 채우지 않고 선만(안전·정보 없음). icon이 null이면 아이콘 없음(위험한 구만 아이콘). */
@@ -50,17 +59,18 @@ export function mapHtml(key: string): string {
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>
-html,body,#m{margin:0;padding:0;width:100%;height:100%;background:#EDF1F6;font-family:Pretendard,-apple-system,'Apple SD Gothic Neo',sans-serif}
-.me{width:16px;height:16px;border-radius:50%;background:#1F5FD6;border:3px solid #fff;box-shadow:0 0 0 6px rgba(31,95,214,.18)}
-.pin{width:14px;height:14px;border-radius:50%;background:#fff;border:2.5px solid #1F5FD6;box-shadow:0 1px 3px rgba(20,26,36,.25);cursor:pointer}
-.pin.closed{border-color:#8A94A3;background:#EDF1F6}
-.pin.sel{width:20px;height:20px;background:#1F5FD6}
-.tag{position:relative;padding:4px 9px;border-radius:999px;background:#1F5FD6;color:#fff;font-size:12px;border:1.5px solid #fff;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(20,26,36,.25);cursor:pointer;margin-bottom:8px}
-.tag:after{content:'';position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:#1F5FD6}
-.tag.sel{background:#141A24}.tag.sel:after{border-top-color:#141A24}
+html,body,#m{margin:0;padding:0;width:100%;height:100%;background:${C.surface};font-family:Pretendard,-apple-system,'Apple SD Gothic Neo',sans-serif}
+.me{width:16px;height:16px;border-radius:50%;background:${C.accent};border:3px solid ${C.card};box-shadow:0 0 0 6px ${withAlpha(C.accent, 0.18)}}
+.pin{position:relative;width:14px;height:14px;border-radius:50%;background:${C.card};border:2.5px solid ${C.accent};box-shadow:0 1px 3px ${SH(0.25)};cursor:pointer}
+.pin:before,.tag:before,.ic:before{${HIT}}
+.pin.closed{border-color:${C.disabled};background:${C.surface}}
+.pin.sel{width:20px;height:20px;background:${C.accent}}
+.tag{position:relative;padding:4px 9px;border-radius:999px;background:${C.accent};color:${C.onAccent};font-size:12px;border:1.5px solid ${C.card};font-weight:700;white-space:nowrap;box-shadow:0 2px 6px ${SH(0.25)};cursor:pointer;margin-bottom:8px}
+.tag:after{content:'';position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:${C.accent}}
+.tag.sel{background:${C.text}}.tag.sel:after{border-top-color:${C.text}}
 .tag.min{font-size:0;padding:0;width:12px;height:12px}
-.ic{width:30px;height:30px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(20,26,36,.3);cursor:pointer;box-sizing:border-box;border:2.5px solid currentColor}
-.note{padding:4px 8px;border-radius:8px;background:#fff;color:#556170;font-size:12px;border:1px solid #C3CCD7;white-space:nowrap}
+.ic{position:relative;width:30px;height:30px;border-radius:50%;background:${C.card};display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px ${SH(0.3)};cursor:pointer;box-sizing:border-box;border:2.5px solid currentColor}
+.note{padding:4px 8px;border-radius:8px;background:${C.card};color:${C.textSub};font-size:12px;border:1px solid ${C.lineStrong};white-space:nowrap}
 </style></head><body><div id="m"></div><script>
 var RN=window.ReactNativeWebView;
 function send(o){var s=JSON.stringify(o);if(RN)RN.postMessage(s);else if(parent!==window)parent.postMessage(s,'*');}
@@ -91,7 +101,7 @@ function overlay(pos,html,click,z,yAnchor,later){var el=document.createElement('
  if(later)return o;o.setMap(map);objs.push(o);return o;}
 /* 쉼터 핀 묶음: 구를 확대했을 때 핀 수십 개가 겹치지 않게. 더 확대하면(레벨 4 이하) 펼쳐진다. 묶음을 누르면 그만큼 확대 */
 function getClusterer(){if(!clusterer&&K.MarkerClusterer)clusterer=new K.MarkerClusterer({map:map,averageCenter:true,minLevel:5,gridSize:40,minClusterSize:3,
- calculator:[10,30],styles:[{},{},{}].map(function(){return {minWidth:'34px',height:'34px',padding:'0 6px',boxSizing:'border-box',borderRadius:'17px',background:'#1F5FD6',color:'#fff',border:'2.5px solid #fff',fontSize:'13px',fontWeight:'700',lineHeight:'29px',textAlign:'center',boxShadow:'0 1px 4px rgba(20,26,36,.3)'};})});
+ calculator:[10,30],styles:[{},{},{}].map(function(){return {minWidth:'${touch}px',height:'${touch}px',padding:'0 6px',boxSizing:'border-box',borderRadius:'${touch / 2}px',background:'${C.accent}',backgroundClip:'padding-box',color:'${C.onAccent}',border:'${CL_RING}px solid transparent',boxShadow:'inset 0 0 0 2.5px ${C.card}',filter:'drop-shadow(0 1px 2px ${SH(0.35)})',fontSize:'13px',fontWeight:'700',lineHeight:'${CL_IN}px',textAlign:'center'};})});
  return clusterer;}
 function draw(d){
  if(!map){pending=d;return;}
@@ -99,10 +109,10 @@ function draw(d){
  map.setDraggable(d.interactive!==false);map.setZoomable(d.interactive!==false);
  (d.polys||[]).forEach(function(p){p.rings.forEach(function(r){
    /* 채우지 않는 구(안전·정보 없음)도 누를 수 있게 거의 투명한 채움을 둔다 */
-   var g=new K.Polygon({map:map,path:r.map(LL),strokeWeight:p.selected?3:p.strokeWeight,strokeColor:p.selected?'#141A24':p.stroke,strokeOpacity:p.fill?0.9:0.8,
-     strokeStyle:p.dashed&&!p.selected?'shortdash':'solid',fillColor:p.fill||'#ffffff',fillOpacity:p.fill?d.polyOpacity:0.01});
+   var g=new K.Polygon({map:map,path:r.map(LL),strokeWeight:p.selected?3:p.strokeWeight,strokeColor:p.selected?'${C.text}':p.stroke,strokeOpacity:p.fill?0.9:0.8,
+     strokeStyle:p.dashed&&!p.selected?'shortdash':'solid',fillColor:p.fill||'${C.card}',fillOpacity:p.fill?d.polyOpacity:0.01});
    objs.push(g);K.event.addListener(g,'click',function(){send({type:'gu',gu:p.gu});});});
-   if(p.icon)overlay(p.c,'<div class="ic" style="color:'+p.iconColor+'"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="'+p.iconColor+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+ICONS[p.icon]+'</svg></div>',function(){send({type:'gu',gu:p.gu});},2);});
+   if(p.icon)overlay(p.c,'<div class="ic" style="color:'+p.iconColor+'"><svg width="${iconSize.sm}" height="${iconSize.sm}" viewBox="0 0 24 24" fill="none" stroke="'+p.iconColor+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+ICONS[p.icon]+'</svg></div>',function(){send({type:'gu',gu:p.gu});},2);});
  if(d.route&&d.route.coords.length>1){var line=new K.Polyline({map:map,path:d.route.coords.map(LL),strokeWeight:6,strokeColor:d.accent,strokeOpacity:.9,strokeStyle:d.route.dashed?'shortdash':'solid'});objs.push(line);
    if(d.route.lead&&d.route.lead.length>1){var ld=new K.Polyline({map:map,path:d.route.lead.map(LL),strokeWeight:4,strokeColor:d.accent,strokeOpacity:.75,strokeStyle:'shortdot'});objs.push(ld);}
    if(d.route.note){var c=d.route.coords,mid=[(c[0][0]+c[c.length-1][0])/2,(c[0][1]+c[c.length-1][1])/2];overlay(mid,'<div class="note">'+d.route.note+'</div>',null,5);}}

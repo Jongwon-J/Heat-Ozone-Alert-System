@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { radii, space, touch, useTheme } from '../theme';
+import { iconSize, radii, space, touch, useTheme } from '../theme';
 import { Icon, IconName } from './Icon';
 import { Txt } from './Txt';
 
@@ -39,7 +39,7 @@ export function Button({ label, onPress, onLongPress, kind = 'secondary', icon, 
         { minHeight: big ? 56 : small ? 40 : touch, paddingHorizontal: small ? space.md : space.lg, backgroundColor: back, opacity: pressed && !disabled ? 0.85 : 1 },
       ]}
     >
-      {icon ? <Icon name={icon} color={fore} size={small ? 18 : 20} /> : null}
+      {icon ? <Icon name={icon} color={fore} size={small ? iconSize.sm : iconSize.md} /> : null}
       <View>
         <Txt v={big ? 'bodyLg' : 'label'} color={fore} style={[{ textAlign: 'center' }, big && { fontWeight: '700' }]}>{label}</Txt>
       </View>
@@ -48,5 +48,5 @@ export function Button({ label, onPress, onLongPress, kind = 'secondary', icon, 
 }
 
 const styles = StyleSheet.create({
-  base: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: radii.control, gap: space.xs + 2 },
+  base: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: radii.control, gap: space.sm },
 });

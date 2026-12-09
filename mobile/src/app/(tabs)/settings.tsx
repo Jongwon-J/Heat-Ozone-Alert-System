@@ -18,7 +18,7 @@ import { useLive } from '../../state/live';
 import { locateOnce } from '../../state/location';
 import { askNotification, supported } from '../../state/notifications';
 import { useSettings } from '../../state/settings';
-import { space, stroke, useTheme } from '../../theme';
+import { iconSize, space, stroke, useTheme } from '../../theme';
 
 const DEV_TAPS = 7;
 
@@ -112,12 +112,12 @@ function Row({ label, sub, value, onPress, last }: { label: string; sub?: string
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={[label, value].filter(Boolean).join(', ')} onPress={onPress}
       style={[styles.row, { borderBottomColor: c.line }, last && styles.last]}>
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: 1, gap: space.xxs }}>
         <Txt v="bodyLg">{label}</Txt>
         {sub ? <Txt v="caption" tone="sub">{sub}</Txt> : null}
       </View>
       {value ? <Txt tone="sub">{value}</Txt> : null}
-      <Icon name="ChevronRight" color={c.textSub} size={20} />
+      <Icon name="ChevronRight" color={c.textSub} size={iconSize.md} />
     </Pressable>
   );
 }
@@ -127,7 +127,7 @@ function SwitchRow({ label, sub, value, onChange, last }: { label: string; sub: 
   return (
     <Pressable accessibilityRole="switch" accessibilityState={{ checked: value }} accessibilityLabel={label} accessibilityHint={sub} onPress={() => onChange(!value)}
       style={[styles.row, { borderBottomColor: c.line }, last && styles.last]}>
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: 1, gap: space.xxs }}>
         <Txt v="bodyLg">{label}</Txt>
         <Txt v="caption" tone="sub">{sub}</Txt>
       </View>
