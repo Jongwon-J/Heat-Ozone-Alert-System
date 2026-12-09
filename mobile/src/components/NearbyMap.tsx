@@ -1,6 +1,7 @@
 /**
- * 홈 '가까운 쉼터' 지도 카드: 내 위치 점 + 주변 쉼터 핀, 가장 가까운 1~3곳은 '도보 N분' 표시. 카드를 누르면 지도 탭.
- * 지도를 못 쓰면(키 없음·불러오기 실패) 가까운 3곳 목록으로 대신한다.
+ * 홈 '가까운 쉼터' 지도 카드: 내 위치 점 + 주변 쉼터 핀, 가장 가까운 1~3곳은 '도보 N분' 표시. 지도를 누르면 지도 탭.
+ * 아래 행은 위 '길찾기' 버튼(skip)에 없는 다음 쉼터들이고, 행을 누르면 바로 지도에서 도보 경로(showRoute).
+ * 지도를 못 쓰면(키 없음·불러오기 실패) 목록만 보인다.
  */
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -8,7 +9,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { Shelter } from '../api/types';
 import type { LatLon, MapData } from '../logic/mapHtml';
 import { distanceText } from '../logic/travel';
-import { cardPad, iconSize, radii, space, touch, useTheme } from '../theme';
+import { showRoute } from '../state/route';
+import { cardPad, iconSize, radii, space, stroke, touch, useTheme } from '../theme';
 import { Card } from './Card';
 import { Icon } from './Icon';
 import { KakaoMap } from './KakaoMap';
@@ -21,12 +23,13 @@ const SPAN = 0.0045;   // 내 위치 반경 약 500m(위도 0.0045° ≈ 500m)�
 
 export type Highlight = { id: number; name: string; lat: number; lon: number } | null;
 
-export function NearbyMap({ pos, items, onAsk, status, highlight }: {
+export function NearbyMap({ pos, items, onAsk, status, highlight, skip }: {
   pos: { lat: number; lon: number } | null;
   items: Shelter[];
   status: 'none' | 'loading' | 'ready' | 'error';
   onAsk?: () => void;
   highlight?: Highlight;      // 알림을 눌러 들어왔을 때: 알림 속 쉼터를 강조
+  skip?: number;              // 홈 '길찾기' 버튼에 이미 나온 쉼터(목록에서 뺀다)
 }) {
   // 내 위치에서 2km 넘게 떨어진 쉼터(다른 동네 예시 알림)는 강조하지 않는다: 지도가 서울 전체로 넓어지지 않게
   if (highlight && pos && Math.hypot((highlight.lat - pos.lat) * 111, (highlight.lon - pos.lon) * 88.4) > 2) highlight = null;
@@ -54,8 +57,7 @@ export function NearbyMap({ pos, items, onAsk, status, highlight }: {
   }, [pos?.lat, pos?.lon, items, c.accent, highlight?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goMap = () => router.push('/map');
-  const hl = highlight ? items.find((s) => s.id === highlight.id) : undefined;
-  const first = hl ?? top[0];
+  const rest = top.filter((s) => s.id !== skip).slice(0, 2);
   return (
     <Card pad={0} style={{ overflow: 'hidden' }}>
       <View style={styles.head}>
@@ -76,24 +78,21 @@ export function NearbyMap({ pos, items, onAsk, status, highlight }: {
         <View style={styles.mapBox}>
           <KakaoMap data={data} style={StyleSheet.absoluteFill} onFail={() => setFailed(true)} />
           {/* 작은 지도는 움직이지 않고, 누르면 지도 탭으로 */}
-          <Pressable accessibilityRole="button" accessibilityLabel={`주변 쉼터 지도${first ? `, 가장 가까운 곳 ${first.name} 도보 ${first.minutes}분` : ''}. 누르면 지도 탭`}
+          <Pressable accessibilityRole="button" accessibilityLabel={`주변 쉼터 지도${top[0] ? `, 가장 가까운 곳 ${top[0].name} 도보 ${top[0].minutes}분` : ''}. 누르면 지도 탭`}
             onPress={goMap} style={StyleSheet.absoluteFill} />
         </View>
       ) : null}
 
       {pos && (failed || !data) ? <View style={{ height: space.xs }} /> : null}
-      {pos && top.length ? (
+      {pos && rest.length ? (
         <View style={styles.list}>
-          {(failed ? top : first ? [first] : []).map((s, i) => (
-            <Pressable key={s.id} accessibilityRole="button" onPress={goMap} style={styles.row}>
-              <View style={[styles.num, { backgroundColor: i === 0 ? c.accent : c.accentSoft }]}>
-                <Txt v="caption" color={i === 0 ? c.onAccent : c.accent} style={{ fontWeight: '700' }}>{i + 1}</Txt>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Txt v="bodyStrong" numberOfLines={1}>{s.name}</Txt>
-                {hl && s.id === hl.id ? <Txt v="caption" color={c.accent}>알림 속 쉼터</Txt> : null}
-              </View>
+          {rest.map((s) => (
+            <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`${s.name}, ${s.minutes != null ? `도보 ${s.minutes}분` : distanceText(s.distance_m)}. 길찾기`}
+              accessibilityHint="지도에서 도보 경로를 보여 줘요" onPress={() => showRoute(s)} style={[styles.row, { borderTopColor: c.line }]}>
+              <Icon name="Building2" color={c.accent} size={iconSize.sm} />
+              <Txt v="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>{s.name}</Txt>
               <Txt v="label">{s.minutes != null ? `도보 ${s.minutes}분` : distanceText(s.distance_m)}</Txt>
+              <Icon name="ChevronRight" color={c.textSub} size={iconSize.sm} />
             </Pressable>
           ))}
         </View>
@@ -112,7 +111,6 @@ const styles = StyleSheet.create({
   mapBox: { height: 200, marginHorizontal: space.md, borderRadius: radii.control, overflow: 'hidden' },
   empty: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginHorizontal: space.md, marginBottom: space.md, padding: space.md, borderRadius: radii.control, minHeight: 64 },
   list: { paddingHorizontal: cardPad, paddingVertical: space.xs },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: touch },
-  num: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: touch, borderTopWidth: stroke.divider },
   pad: { paddingHorizontal: cardPad, paddingVertical: space.md },
 });

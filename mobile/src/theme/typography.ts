@@ -28,5 +28,7 @@ export const type = {
   body: { fontSize: 16, lineHeight: 23, fontWeight: '400', letterSpacing: -0.2 },
   bodyStrong: { fontSize: 16, lineHeight: 23, fontWeight: '600', letterSpacing: -0.2 },
   label: { fontSize: 15, lineHeight: 20, fontWeight: '600', letterSpacing: -0.2 },
+  /** 보조 설명 15px: 상태 카드처럼 햇빛 아래에서 읽혀야 하는 곳의 작은 글자(caption 13 대신) */
+  callout: { fontSize: 15, lineHeight: 20, fontWeight: '500', letterSpacing: -0.2 },
   caption: { fontSize: 13, lineHeight: 18, fontWeight: '500', letterSpacing: -0.1 },
 } satisfies Record<string, TextStyle>;

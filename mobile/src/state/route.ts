@@ -1,4 +1,5 @@
 /** 길찾기 열기(카카오맵 앱 → 없으면 카카오맵 웹). 다른 앱 고르기(카카오/네이버). */
+import { router } from 'expo-router';
 import { ActionSheetIOS, Alert, Linking, Platform } from 'react-native';
 import type { Shelter, TravelMode } from '../api/types';
 import { routeLinks } from '../logic/deeplink';
@@ -25,4 +26,12 @@ export function chooseRouteApp(it: Pick<Shelter, 'lat' | 'lon' | 'name' | 'addre
   } else {
     Alert.alert('길찾기 앱 고르기', undefined, [{ text: '카카오맵', onPress: () => openRoute(it, origin, mode, 'kakao') }, { text: '네이버 지도', onPress: () => openRoute(it, origin, mode, 'naver') }, { text: '취소', style: 'cancel' }]);
   }
+}
+
+/**
+ * 앱 안 길찾기: 지도 탭을 열고 그 쉼터까지 도보 경로를 바로 그린다(홈 쉼터 버튼·행, 알림 배너로 들어온 홈에서).
+ * 구를 모르면 지도가 좌표로 구를 찾는다. 서버에는 지금처럼 내 칸 번호와 쉼터 번호만 간다.
+ */
+export function showRoute(it: { id: number; lat: number; lon: number; gu?: string | null }) {
+  router.push({ pathname: '/map', params: { sid: String(it.id), slat: String(it.lat), slon: String(it.lon), ...(it.gu ? { sgu: it.gu } : {}) } });
 }

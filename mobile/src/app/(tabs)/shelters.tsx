@@ -1,6 +1,6 @@
 /**
  * 쉼터: 맨 위 '현재 위치: OO동 · N분 전 확인' + 위치 새로고침. 도보/차, 거리 순(닫힌 곳도 자리 그대로, 흐리게 + '닫힘').
- * 카드 오른쪽에 '도보 4분 · 320m'를 크게, 아래 작은 길찾기 버튼. 다른 지도 앱은 '…' 또는 길찾기 길게 누르기.
+ * 카드 오른쪽에 '도보 4분 · 320m'를 크게, 아래 파란 '길찾기' 주 버튼(이 화면의 주된 일). 다른 지도 앱은 '…' 또는 길찾기 길게 누르기.
  * 위치를 못 쓰거나 서울 밖이면 구별 목록. 연결이 끊기면 저장해 둔 목록을 직선거리로.
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -304,7 +304,7 @@ function Row({ it, mode, origin, straight, hideTime, same }: {
         <Pressable accessibilityRole="button" accessibilityLabel={`${it.name}, 다른 지도 앱으로 길찾기`} onPress={more} style={styles.moreBtn}>
           <Icon name="Ellipsis" color={c.textSub} size={iconSize.md} />
         </Pressable>
-        <Button small icon="Navigation" label="길찾기" a11yLabel={`${it.name} ${MODE_LABEL[mode]} 길찾기`} a11yHint="카카오맵으로 열어요. 길게 누르면 다른 지도 앱"
+        <Button small kind="primary" icon="Navigation" label="길찾기" a11yLabel={`${it.name} ${MODE_LABEL[mode]} 길찾기`} a11yHint="카카오맵으로 열어요. 길게 누르면 다른 지도 앱"
           onPress={() => openRoute(it, origin, mode)} onLongPress={more} />
       </View>
     </Card>

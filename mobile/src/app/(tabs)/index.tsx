@@ -1,5 +1,6 @@
 /**
- * 홈: 맨 위 현재 구·갱신 시각 → 상태 카드(큰 상태 이름 + 오존·체감온도·폭염특보 숫자 3칸) → 가까운 쉼터 지도 → 내일 예보.
+ * 홈: 맨 위 현재 구·갱신 시각 → 상태 카드(큰 상태 이름 + 오존·체감온도·폭염특보 숫자 3칸)
+ * → '가장 가까운 쉼터 · 도보 N분 [길찾기]' 버튼(경보면 파란 채움) → 가까운 쉼터 지도 → 내일 예보.
  * 위험 상태면 상태 카드 전체가 위험색. 오늘 측정값이 없으면 마지막 값과 시각을 '지난 값'으로(판정에는 안 씀).
  */
 import * as Haptics from 'expo-haptics';
@@ -18,6 +19,7 @@ import { SERVER_TEXT } from '../../api/client';
 import { Screen } from '../../components/Screen';
 import { Badge } from '../../components/Section';
 import { NearbyMap, type Highlight } from '../../components/NearbyMap';
+import { NearestAction, type NearestTarget } from '../../components/NearestAction';
 import { Txt } from '../../components/Txt';
 import { clockOf, escalatedToAlert, isAlertState, STATE_ICON } from '../../logic/status';
 import { useCachedFetch } from '../../state/cache';
@@ -171,6 +173,10 @@ function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening,
   const ozWhen = oz?.label_hour != null ? `${oz.date && today && oz.date < today ? '어제 ' : ''}${oz.label_hour}시 기준` : null;
   const onSolid = danger ? tone.onSolid : c.text;
   const onSub = danger ? tone.onSolidSub : c.textSub;
+  // 지금 할 일: 알림으로 들어왔으면 알림 속 쉼터, 아니면 가장 가까운 쉼터(도보)
+  // 내 위치에서 2km 넘게 떨어진 알림 속 쉼터(다른 동네 예시 알림)는 쓰지 않는다(지도 카드와 같은 기준)
+  const hl = highlight && (!pos || Math.hypot((highlight.lat - pos.lat) * 111, (highlight.lon - pos.lon) * 88.4) <= 2) ? highlight : null;
+  const target: NearestTarget | undefined = (hl && near.items.find((x) => x.id === hl.id)) || hl || near.items[0];
   const warnText = !data ? '' : !data.heat_warning.known ? '확인 중' : data.heat_warning.active ? (data.heat_warning.level && data.heat_warning.level !== '특보' ? data.heat_warning.level : '발령') : '없음';
 
   return (
@@ -225,7 +231,9 @@ function HomeBody({ st, tm, item, picker, setPicker, focusTomorrow, prevEvening,
         </View>
       ) : null}
 
-      {!prevEvening && item && data ? <NearbyMap pos={pos} items={near.items} status={near.status} highlight={highlight} onAsk={() => place.refresh({ ask: true })} /> : null}
+      {!prevEvening && item && data && target ? <NearestAction it={target} alert={danger} fromAlert={!!hl && target.id === hl.id} /> : null}
+
+      {!prevEvening && item && data ? <NearbyMap pos={pos} items={near.items} status={near.status} highlight={highlight} skip={target?.id} onAsk={() => place.refresh({ ask: true })} /> : null}
 
       {!prevEvening && !focusTomorrow ? forecastCard : null}
 

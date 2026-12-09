@@ -1,9 +1,10 @@
 /**
  * 지도: 카카오 지도 위 25개 구를 상태색(반투명) + 상태 아이콘으로. 전체/오존/폭염 바꾸기, 범례 다섯 칸(정보 없음 포함).
- * 구를 누르면 확대 + 아래 시트(구 요약·쉼터), 쉼터 핀을 누르면 경로(도보: 보행망 최단경로, 차: 카카오 길찾기).
+ * 구를 누르면 확대 + 아래 시트(구 요약·쉼터), 쉼터 핀·행을 누르면 경로(도보: 보행망 최단경로, 차: 카카오 길찾기).
+ * 홈 '길찾기'·쉼터 행에서 들어오면(sid 파라미터) 그 쉼터까지 도보 경로를 바로 그린다.
  * 카카오 지도를 못 쓰면 SVG 구 지도로 대신한다.
  */
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { api } from '../../api/endpoints';
@@ -40,6 +41,20 @@ const SEOUL_FIT: LatLon[] = [
   [Math.max(...GUS.map((g) => g.bbox[2])), Math.max(...GUS.map((g) => g.bbox[3]))],
 ];
 
+/** 좌표가 들어 있는 구(알림 속 쉼터처럼 구를 모를 때). 고리 안팎 판정(ray casting) */
+function guAt(lat: number, lon: number): string | null {
+  const inside = (r: LatLon[]) => {
+    let hit = false;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const [yi, xi] = r[i];
+      const [yj, xj] = r[j];
+      if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) hit = !hit;
+    }
+    return hit;
+  };
+  return GUS.find((g) => g.rings.some(inside))?.gu ?? null;
+}
+
 type RouteState = { status: 'idle' | 'loading' | 'done'; r?: RouteResponse | null; mode: TravelMode };
 
 export default function MapScreen() {
@@ -55,6 +70,17 @@ export default function MapScreen() {
   const [failed, setFailed] = useState(false);
   const [sheetH, setSheetH] = useState(0);
   const [origin, setOrigin] = useState<ByGuResponse['origin']>(null);
+  // 홈·쉼터 행에서 넘어온 '이 쉼터까지 길찾기'. 그 구 쉼터를 받은 뒤 경로를 그린다
+  const params = useLocalSearchParams<{ sid?: string; slat?: string; slon?: string; sgu?: string }>();
+  const [want, setWant] = useState<number | null>(null);
+  useEffect(() => {
+    if (!params.sid) return;
+    const gu = params.sgu || guAt(Number(params.slat), Number(params.slon));
+    router.setParams({ sid: undefined, slat: undefined, slon: undefined, sgu: undefined });
+    if (!gu) return;
+    setWant(Number(params.sid));
+    setSel(gu);
+  }, [params.sid]); // eslint-disable-line react-hooks/exhaustive-deps
   const demoRunning = !!meta?.demo?.running;
   // 데모 중엔 데모 시각 값만(저장값 이름에 데모 날짜를 넣어 실제 현재 시각 값이 섞이지 않게)
   const st = useCachedFetch<StatusResponse>(dataKey ? `status:all:${dataKey}` : null, () => api.status(), demoRunning ? tick : Math.floor(tick / 5));
@@ -69,6 +95,14 @@ export default function MapScreen() {
     setPin(null);
     setShelters([]);
   }, [sel]);
+  useEffect(() => {
+    if (want == null) return;
+    const it = shelters.find((x) => x.id === want);
+    if (!it) return;
+    setWant(null);
+    setPin(it);
+    loadRoute(it, 'walk');      // 홈 버튼이 '도보 N분'이라 도보 경로로 연다
+  }, [want, shelters]); // eslint-disable-line react-hooks/exhaustive-deps
   // 데모: 가상 시각의 '시'가 바뀌면 열림·닫힘을 다시 받는다(고른 핀은 그대로)
   const demoHour = meta?.demo?.running ? meta.now.slice(0, 13) : '';
   useEffect(() => {
